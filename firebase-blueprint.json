@@ -127,7 +127,7 @@
     },
     "ProjectInquiry": {
       "title": "ProjectInquiry",
-      "description": "A project brief submitted through the studio contact letter form.",
+      "description": "A project brief submitted through the studio contact letter form with attached saved projects, moodboard links, and studio replies.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -171,6 +171,17 @@
           "type": "string",
           "maxLength": 2500
         },
+        "attachedSlugs": {
+          "type": "array"
+        },
+        "referenceUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "studioReply": {
+          "type": "string",
+          "maxLength": 2000
+        },
         "status": {
           "type": "string",
           "enum": ["received", "in_review", "scheduled", "archived"]
@@ -188,7 +199,7 @@
           "format": "date-time"
         }
       },
-      "required": ["ownerId", "name", "role", "company", "email", "services", "budget", "start", "brief", "status", "assignedCity", "createdAt", "updatedAt"]
+      "required": ["ownerId", "name", "role", "company", "email", "services", "budget", "start", "brief", "attachedSlugs", "referenceUrl", "studioReply", "status", "assignedCity", "createdAt", "updatedAt"]
     },
     "Comment": {
       "title": "Comment",
@@ -253,6 +264,156 @@
       },
       "required": ["ownerId", "email", "city", "createdAt"]
     },
+    "CaseStudy": {
+      "title": "CaseStudy",
+      "description": "A studio case study published dynamically by a studio admin.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "client": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "year": {
+          "type": "number"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "disciplines": {
+          "type": "array"
+        },
+        "dek": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "markets": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "team": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "outcomeNum": {
+          "type": "number"
+        },
+        "outcomeUnit": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "outcomeLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "client", "title", "year", "city", "disciplines", "dek", "summary", "role", "markets", "duration", "team", "imageUrl", "outcomeNum", "outcomeUnit", "outcomeLabel", "createdAt", "updatedAt"]
+    },
+    "JournalPost": {
+      "title": "JournalPost",
+      "description": "An editorial journal dispatch published dynamically by a studio admin.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "topic": {
+          "type": "string",
+          "enum": ["Strategy", "Photography", "Material", "Craft"]
+        },
+        "city": {
+          "type": "string",
+          "enum": ["New York", "Lisbon"]
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "readMin": {
+          "type": "number"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "dek": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "pullQuote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "bodyText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "topic", "city", "dateLabel", "readMin", "author", "dek", "pullQuote", "bodyText", "imageUrl", "createdAt", "updatedAt"]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Server-managed marker document granting studio admin privileges to the keyed UID.",
@@ -289,6 +450,14 @@
     "/newsletter/{subId}": {
       "schema": { "$ref": "#/entities/NewsletterSubscriber" },
       "description": "Dispatch newsletter subscriptions."
+    },
+    "/case_studies/{slug}": {
+      "schema": { "$ref": "#/entities/CaseStudy" },
+      "description": "Dynamic case studies managed by studio admins."
+    },
+    "/journal_posts/{slug}": {
+      "schema": { "$ref": "#/entities/JournalPost" },
+      "description": "Dynamic journal dispatches managed by studio admins."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminMarker" },

@@ -126,6 +126,29 @@
       '</footer>';
   }
 
+  var BASE_PROJECTS = S.PROJECTS.slice();
+  var BASE_JOURNAL = S.JOURNAL.slice();
+
+  function seedHash(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h >>> 0) % 9000 + 300;
+  }
+
+  function registerCmsMedia(id, scene, pal, seed, alt, imageUrl) {
+    MEDIA[id] = {
+      id: id,
+      scene: scene,
+      palette: pal,
+      seed: seed,
+      imageUrl: imageUrl || null,
+      alt: alt || ''
+    };
+  }
+
   function cloud() { return window.StudioCloud || null; }
   function saveBtnMarkup(slug, kind, title, subtitle, media) {
     var c = cloud();
@@ -150,12 +173,12 @@
   var T = {};
 
   T.home = function () {
-    var P8 = S.PROJECTS;
+    var P8 = S.PROJECTS.slice(0, 8);
     return '' +
       '<section class="hero">' +
       '<div class="hs"><div class="hs-track" id="hsTrack" style="padding-top:28px">' +
       P8.map(function (p, i) {
-        return '<a class="hs-it" href="#case/' + p.slug + '" style="--h:' + HS_H[i] + '%" data-cur="Open">' +
+        return '<a class="hs-it" href="#case/' + p.slug + '" style="--h:' + HS_H[i % HS_H.length] + '%" data-cur="Open">' +
           plate(p.slug + '-a', { style: '--pd:' + (i * 90) + 'ms' }) +
           '<span class="hs-cap cap" style="top:auto;bottom:calc(100% + 8px)">' + pad(i + 1) + ' ' + esc(p.client) + '</span></a>';
       }).join('') +
@@ -205,9 +228,11 @@
   };
 
   T.work = function () {
+    var total = S.PROJECTS.length;
+    var workTitle = (total === 8 ? 'Eight' : String(total)) + ' briefs,\nanswered.';
     return '' +
       '<section class="wk-head wrap"><div class="g12">' +
-      heading('h1', 'mega', 'Eight briefs,\nanswered.', 'Archive') +
+      heading('h1', 'mega', workTitle, 'Archive') +
       '<p class="st wk-dek" data-rv>Every project here began as a conversation at one of two tables. Filter by discipline or sort by year, and hover a title to bring its plate forward.</p></div>' +
       '<div class="wk-bar" data-rv><div class="ix-row wk-filters" role="group" aria-label="Discipline">' + filterButtons('data-f') + '</div>' +
       '<div class="ix-row wk-sort" role="group" aria-label="Sort"><button class="search-trigger" type="button" data-open-search>Search</button><span class="cap-r" style="color:var(--ink-3)">Sort</span>' +
@@ -216,7 +241,7 @@
       '<section class="wk-split g12 wrap">' +
       '<div class="wk-sticky"><div class="wk-stage">' +
       S.PROJECTS.map(function (p, i) { return plate(p.slug + '-hero', { cls: i ? '' : 'is-on in', manual: true, attrs: 'data-slug="' + p.slug + '"' }); }).join('') +
-      '</div><div class="wk-stage-cap"><span class="cap num" id="wkN">01 / 08</span><span class="cap-r" id="wkC"></span></div></div>' +
+      '</div><div class="wk-stage-cap"><span class="cap num" id="wkN">01 / ' + pad(total) + '</span><span class="cap-r" id="wkC"></span></div></div>' +
       '<div class="wk-list" id="wkList">' +
       S.PROJECTS.map(function (p, i) {
         return '<a class="wk-row" href="#case/' + p.slug + '" data-slug="' + p.slug + '" data-d="' + p.disciplines.join(',') + '" data-y="' + p.year + '" data-i="' + i + '" data-cur="Read">' +
@@ -236,6 +261,7 @@
       '<div class="cs-hero" id="csHero">' + plate(p.slug + '-banner', { ratio: 0.56 }) + '</div>' +
       '<section class="cs-dek g12 wrap"><div class="cs-back action-row"><a class="cap ul" href="#work">\u2190 All work</a>' +
       saveBtnMarkup(p.slug, 'case', p.title, p.client + ' \u00b7 ' + p.year, p.slug + '-hero') +
+      '<button class="save-btn" type="button" data-print-case>Print / PDF sheet</button>' +
       '</div><p class="st" data-rv>' + esc(p.dek) + '</p></section>';
   }
   function caseNext(idx) {
@@ -357,6 +383,10 @@
       ', ideally starting ' + chips('start', ['this season', 'next season', 'when it is right']) + '. ' +
       'In short: <input class="ct-in" name="brief" placeholder="a short note on the brief" aria-label="Brief">. ' +
       'The best way to reach me is <input class="ct-in" type="email" name="email" placeholder="your email" autocomplete="email" aria-label="Email">.' +
+      '<div class="ct-attach">' +
+      '<div class="ct-attach-row"><span class="cap">Reference or moodboard URL</span><input class="ct-ref-in" type="url" name="referenceUrl" placeholder="https://are.na/... or shared deck / board (optional)" aria-label="Reference moodboard or URL"></div>' +
+      '<div id="ctAttachSaved"></div>' +
+      '</div>' +
       '<span class="ct-measure" id="ctMeasure" aria-hidden="true"></span>' +
       '<span class="ct-actions" style="display:flex">' + ab('Seal and send', 'submit', 'ab-pill', 'button') +
       '<span class="cap-r" style="max-width:30em">We reply within two working days, from whichever city is awake.</span></span>' +
@@ -604,6 +634,7 @@
     var topBtn = $('[data-top]', view);
     if (topBtn) topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); });
     $$('[data-open-search]', view).forEach(function (b) { b.addEventListener('click', openSearch); });
+    $$('[data-print-case]', view).forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
     $$('[data-save-slug]', view).forEach(function (btn) {
       btn.addEventListener('click', function () {
         var c = cloud();
@@ -1015,19 +1046,59 @@
       $('[data-prompt-auth]', container).addEventListener('click', function () { openAuth('signin', 'Sign in to keep private notes.'); });
       return;
     }
+    var editingNoteId = null;
     container.innerHTML = '<form class="ext-form" data-note-form><textarea name="text" maxlength="2000" placeholder="Add a private note on ' + esc(projectTitle) + '..." required></textarea><div class="ext-form-row"><span class="ext-meta">Only visible to you</span><button class="save-btn" type="submit">Save note</button></div></form><div class="ext-list" data-notes-list><p class="ext-empty">Loading notes...</p></div>';
     var listEl = $('[data-notes-list]', container);
-    function load() {
-      c.getNotes(projectSlug).then(function (items) {
-        if (!items.length) { listEl.innerHTML = '<p class="ext-empty">No private notes yet for this case.</p>'; return; }
-        listEl.innerHTML = items.map(function (it) {
-          return '<div class="ext-item"><div class="ext-item-head"><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div><p>' + esc(it.text) + '</p><div class="ext-actions"><button type="button" data-del-note="' + esc(it.id) + '">Delete</button></div></div>';
-        }).join('');
-        $$('[data-del-note]', listEl).forEach(function (b) {
-          b.addEventListener('click', function () {
-            c.deleteNote(b.getAttribute('data-del-note')).then(function () { showToast('Note deleted.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+    function renderNotesList(items) {
+      if (!items.length) { listEl.innerHTML = '<p class="ext-empty">No private notes yet for this case.</p>'; return; }
+      listEl.innerHTML = items.map(function (it) {
+        if (editingNoteId === it.id) {
+          return '<div class="ext-item"><form class="inline-edit-box" data-note-edit-id="' + esc(it.id) + '">' +
+            '<textarea name="editText" maxlength="2000" required>' + esc(it.text) + '</textarea>' +
+            '<div class="ext-form-row"><button class="save-btn" type="submit">Save changes</button><button class="cap ul" type="button" data-cancel-note>Cancel</button></div>' +
+            '</form></div>';
+        }
+        return '<div class="ext-item"><div class="ext-item-head"><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div><p>' + esc(it.text) + '</p>' +
+          '<div class="ext-actions"><button type="button" data-edit-note="' + esc(it.id) + '">Edit</button><button type="button" data-del-note="' + esc(it.id) + '">Delete</button></div></div>';
+      }).join('');
+      $$('[data-edit-note]', listEl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          editingNoteId = b.getAttribute('data-edit-note');
+          renderNotesList(items);
+        });
+      });
+      $$('[data-cancel-note]', listEl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          editingNoteId = null;
+          renderNotesList(items);
+        });
+      });
+      $$('[data-note-edit-id]', listEl).forEach(function (f) {
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var id = f.getAttribute('data-note-edit-id');
+          var txt = f.elements.editText.value.trim();
+          if (!txt) return;
+          var sb = $('button[type="submit"]', f); sb.disabled = true;
+          c.updateNote(id, projectSlug, projectTitle, txt).then(function () {
+            editingNoteId = null;
+            showToast('Note updated.');
+            load();
+          }).catch(function (err) {
+            showToast(c.friendlyError(err));
+            sb.disabled = false;
           });
         });
+      });
+      $$('[data-del-note]', listEl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          c.deleteNote(b.getAttribute('data-del-note')).then(function () { showToast('Note deleted.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+        });
+      });
+    }
+    function load() {
+      c.getNotes(projectSlug).then(function (items) {
+        renderNotesList(items);
       }).catch(function () { listEl.innerHTML = '<p class="ext-empty">Could not load notes.</p>'; });
     }
     var form = $('[data-note-form]', container);
@@ -1129,12 +1200,37 @@
 
   INIT.contact = function () {
     var form = $('#ctForm'), meas = $('#ctMeasure'), err = $('#ctErr'), done = $('#ctDone');
+    var attachBox = $('#ctAttachSaved', form);
     var inputs = $$('.ct-in', form);
     function fit(inp) {
       meas.textContent = inp.value || inp.placeholder;
       var maxW = Math.max(120, form.clientWidth - 8);
       inp.style.width = Math.min(maxW, meas.offsetWidth + 10) + 'px';
     }
+    function renderSavedAttachments() {
+      if (!attachBox) return;
+      var c = cloud(), snap = c ? c.getSnapshot() : null;
+      var savedCases = snap && snap.user ? (snap.savedItems || []).filter(function (x) { return x.kind === 'case'; }) : [];
+      if (!savedCases.length) {
+        attachBox.innerHTML = snap && snap.user
+          ? '<span class="ext-meta">Save any case study while browsing to attach it here as a tonal reference.</span>'
+          : '';
+        return;
+      }
+      var selected = {};
+      $$('[data-group="attach"] .ct-chip.is-on', attachBox).forEach(function (x) { selected[x.getAttribute('data-v')] = true; });
+      attachBox.innerHTML = '<div class="ct-attach-chips"><span class="cap" style="margin-right:4px">Attach saved cases</span>' +
+        '<span class="ct-chips" data-group="attach" data-multi="1">' +
+        savedCases.slice(0, 8).map(function (it) {
+          var on = !!selected[it.slug];
+          return '<button class="ct-chip' + (on ? ' is-on' : '') + '" type="button" aria-pressed="' + (on ? 'true' : 'false') + '" data-v="' + esc(it.slug) + '">' + esc(it.title) + '</button>';
+        }).join('<span class="ct-slash">/</span>') +
+        '</span></div>';
+    }
+    renderSavedAttachments();
+    window.addEventListener('studio-cloud-change', renderSavedAttachments);
+    cleanups.push(function () { window.removeEventListener('studio-cloud-change', renderSavedAttachments); });
+
     inputs.forEach(function (inp) {
       fit(inp);
       inp.addEventListener('input', function () { fit(inp); inp.classList.remove('is-err'); });
@@ -1142,7 +1238,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { inputs.forEach(fit); });
     var onR = function () { inputs.forEach(fit); };
     window.addEventListener('resize', onR);
-    cleanups.push(function () { window.removeEventListener('resize', onR); });
+    cleanups.push(function () { window.removeEventListener('studio-cloud-change', renderSavedAttachments); window.removeEventListener('resize', onR); });
     form.addEventListener('click', function (e) {
       var c = e.target.closest('.ct-chip'); if (!c) return;
       var g = c.parentNode, multi = g.hasAttribute('data-multi');
@@ -1165,6 +1261,8 @@
       var services = $$('[data-group="help"] .ct-chip.is-on', form).map(function (x) { return x.getAttribute('data-v'); });
       var budgetEl = $('[data-group="budget"] .ct-chip.is-on', form);
       var startEl = $('[data-group="start"] .ct-chip.is-on', form);
+      var attachedSlugs = $$('[data-group="attach"] .ct-chip.is-on', form).map(function (x) { return x.getAttribute('data-v'); });
+      var referenceUrl = form.elements.referenceUrl ? form.elements.referenceUrl.value.trim() : '';
       var submitBtn = $('button[type="submit"]', form);
       submitBtn.disabled = true; err.textContent = '';
       var c = cloud();
@@ -1177,6 +1275,8 @@
         budget: budgetEl ? budgetEl.getAttribute('data-v') : 'Not specified',
         start: startEl ? startEl.getAttribute('data-v') : 'Flexible',
         brief: form.elements.brief.value.trim(),
+        attachedSlugs: attachedSlugs,
+        referenceUrl: referenceUrl,
         assignedCity: assignedCity
       }) : Promise.resolve('');
       savePromise.then(function () {
@@ -1236,7 +1336,29 @@
   };
 
   INIT.account = function () {
-    var root = $('#acRoot', view), activeTab = 'saved';
+    var root = $('#acRoot', view), activeTab = 'saved', deskTab = 'briefs';
+    var deskBriefFilter = 'All', editingBriefId = null, editingNoteId = null;
+    var editingCaseSlug = null, editingJournalSlug = null;
+
+    function resolveCaseLink(slug) {
+      var p = S.PROJECTS.filter(function (x) { return x.slug === slug; })[0];
+      return '<a href="#case/' + esc(slug) + '">' + esc(p ? p.client + ' \u2014 ' + p.title : slug) + '</a>';
+    }
+    function safeExternalUrl(u) {
+      return u && /^https?:\/\//i.test(u) ? u : '';
+    }
+    function renderAttachmentLinks(it) {
+      var links = [];
+      if (it.attachedSlugs && it.attachedSlugs.length) {
+        links.push('<span>Refs: ' + it.attachedSlugs.map(resolveCaseLink).join(', ') + '</span>');
+      }
+      var ext = safeExternalUrl(it.referenceUrl);
+      if (ext) {
+        links.push('<a href="' + esc(ext) + '" target="_blank" rel="noopener noreferrer">Moodboard / URL \u2197</a>');
+      }
+      return links.length ? '<div class="ac-meta-links">' + links.join(' \u00b7 ') + '</div>' : '';
+    }
+
     function render() {
       var c = cloud();
       if (!c || !c.getSnapshot().authReady) {
@@ -1268,9 +1390,10 @@
       var resend = $('#acResend', root);
       if (resend) resend.addEventListener('click', function () { c.resendVerification().then(function () { showToast('Verification email sent.'); }).catch(function (e) { showToast(c.friendlyError(e)); }); });
       $$('[data-ac-tab]', root).forEach(function (b) {
-        b.addEventListener('click', function () { activeTab = b.getAttribute('data-ac-tab'); render(); });
+        b.addEventListener('click', function () { activeTab = b.getAttribute('data-ac-tab'); editingBriefId = null; editingNoteId = null; render(); });
       });
       var body = $('#acBody', root);
+
       if (activeTab === 'saved') {
         if (!snap.savedItems.length) {
           body.innerHTML = '<p class="ext-empty">Nothing saved yet. Open any case study or journal essay and click Save.</p><a class="ab ab-pill" style="margin-top:16px" href="#work"><span class="ab-t">Browse work</span></a>';
@@ -1291,38 +1414,120 @@
             c.toggleSavedItem(found).then(function () { showToast('Removed from saved.'); render(); });
           });
         });
+
       } else if (activeTab === 'briefs') {
         body.innerHTML = '<p class="ext-empty">Loading your briefs...</p>';
+        var savedCases = (snap.savedItems || []).filter(function (x) { return x.kind === 'case'; });
         c.getMyInquiries().then(function (items) {
           if (!items.length) { body.innerHTML = '<p class="ext-empty">You have not submitted any project briefs yet.</p><a class="ab ab-pill" style="margin-top:16px" href="#contact"><span class="ab-t">Write a brief</span></a>'; return; }
           body.innerHTML = items.map(function (it) {
+            var canEdit = it.status !== 'archived';
+            var attachedMap = {}; (it.attachedSlugs || []).forEach(function (s) { attachedMap[s] = true; });
+            var editFormHtml = editingBriefId === it.id
+              ? '<form class="inline-edit-box" data-brief-edit="' + esc(it.id) + '">' +
+                '<label class="field"><span class="cap">Project brief</span><textarea name="brief" maxlength="2500">' + esc(it.brief || '') + '</textarea></label>' +
+                '<div class="inline-edit-grid">' +
+                '<label class="field"><span class="cap">Budget</span><select name="budget">' +
+                ['Not specified', 'under $60k', '$60\u2013150k', '$150k or more'].map(function (opt) { return '<option value="' + esc(opt) + '"' + (it.budget === opt ? ' selected' : '') + '>' + esc(opt) + '</option>'; }).join('') +
+                '</select></label>' +
+                '<label class="field"><span class="cap">Target start</span><select name="start">' +
+                ['Flexible', 'this season', 'next season', 'when it is right'].map(function (opt) { return '<option value="' + esc(opt) + '"' + (it.start === opt ? ' selected' : '') + '>' + esc(opt) + '</option>'; }).join('') +
+                '</select></label></div>' +
+                '<label class="field"><span class="cap">Moodboard / reference URL</span><input type="url" name="referenceUrl" value="' + esc(it.referenceUrl || '') + '" placeholder="https://..."></label>' +
+                (savedCases.length ? '<div><span class="cap" style="display:block;margin-bottom:6px">Attached saved case studies</span><div class="desk-checks">' +
+                  savedCases.map(function (sc) { return '<label class="desk-check"><input type="checkbox" name="attached" value="' + esc(sc.slug) + '"' + (attachedMap[sc.slug] ? ' checked' : '') + '><span>' + esc(sc.title) + '</span></label>'; }).join('') +
+                  '</div></div>' : '') +
+                '<div class="ext-form-row"><button class="save-btn" type="submit">Save brief</button><button class="cap ul" type="button" data-cancel-brief>Cancel</button></div></form>'
+              : '';
             return '<div class="ac-row"><span class="cap-r num">' + esc(it.dateLabel || '') + '</span>' +
-              '<div class="ac-row-b"><span class="disp h3">' + esc(it.company || it.name) + '</span><p>' + esc(it.brief || 'No extra note provided.') + '</p><span class="ext-meta">' + esc((it.services || []).join(' \u00b7 ')) + ' \u00b7 ' + esc(it.budget) + '</span></div>' +
+              '<div class="ac-row-b"><span class="disp h3">' + esc(it.company || it.name) + '</span><p>' + esc(it.brief || 'No extra note provided.') + '</p>' +
+              '<span class="ext-meta">' + esc((it.services || []).join(' \u00b7 ')) + ' \u00b7 ' + esc(it.budget) + ' \u00b7 ' + esc(it.start || 'Flexible') + '</span>' +
+              renderAttachmentLinks(it) +
+              (it.studioReply ? '<div class="ac-reply"><span class="cap">Studio reply</span><p>' + esc(it.studioReply) + '</p></div>' : '') +
+              editFormHtml +
+              '</div>' +
               '<span class="cap-r">' + esc(it.assignedCity) + '</span>' +
               '<span class="ac-status ac-status-' + esc(it.status) + '">' + esc(statusLabels[it.status] || it.status) + '</span>' +
-              '<button class="cap ul" type="button" data-del-inq="' + esc(it.id) + '">Withdraw</button></div>';
+              '<div class="ac-row-actions">' +
+              (canEdit ? '<button class="cap ul" type="button" data-edit-inq="' + esc(it.id) + '">Edit</button>' : '') +
+              '<button class="cap ul" type="button" data-del-inq="' + esc(it.id) + '">Withdraw</button></div></div>';
           }).join('');
+          $$('[data-edit-inq]', body).forEach(function (b) {
+            b.addEventListener('click', function () { editingBriefId = b.getAttribute('data-edit-inq'); render(); });
+          });
+          $$('[data-cancel-brief]', body).forEach(function (b) {
+            b.addEventListener('click', function () { editingBriefId = null; render(); });
+          });
+          $$('[data-brief-edit]', body).forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+              e.preventDefault();
+              var id = f.getAttribute('data-brief-edit');
+              var checked = $$('input[name="attached"]:checked', f).map(function (cb) { return cb.value; });
+              var sb = $('button[type="submit"]', f); sb.disabled = true;
+              c.updateMyInquiry(id, {
+                brief: f.elements.brief.value.trim(),
+                budget: f.elements.budget.value,
+                start: f.elements.start.value,
+                referenceUrl: f.elements.referenceUrl.value.trim(),
+                attachedSlugs: checked
+              }).then(function () {
+                editingBriefId = null;
+                showToast('Brief updated.');
+                render();
+              }).catch(function (err) {
+                showToast(c.friendlyError(err));
+                sb.disabled = false;
+              });
+            });
+          });
           $$('[data-del-inq]', body).forEach(function (b) {
             b.addEventListener('click', function () {
               c.deleteInquiry(b.getAttribute('data-del-inq')).then(function () { showToast('Brief withdrawn.'); render(); }).catch(function (e) { showToast(c.friendlyError(e)); });
             });
           });
         }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load briefs right now.</p>'; });
+
       } else if (activeTab === 'notes') {
         body.innerHTML = '<p class="ext-empty">Loading your private notes...</p>';
         c.getNotes().then(function (items) {
           if (!items.length) { body.innerHTML = '<p class="ext-empty">No private notes yet. Open any case study to jot down thoughts.</p>'; return; }
           body.innerHTML = items.map(function (it) {
+            var editHtml = editingNoteId === it.id
+              ? '<form class="inline-edit-box" data-ac-note-edit="' + esc(it.id) + '" data-slug="' + esc(it.projectSlug) + '" data-title="' + esc(it.projectTitle) + '">' +
+                '<textarea name="editText" maxlength="2000" required>' + esc(it.text) + '</textarea>' +
+                '<div class="ext-form-row"><button class="save-btn" type="submit">Save note</button><button class="cap ul" type="button" data-cancel-ac-note>Cancel</button></div></form>'
+              : '<p style="margin:0;line-height:1.55">' + esc(it.text) + '</p>';
             return '<div class="ac-note-row"><div class="ac-row-b"><a class="cap ul" href="#case/' + esc(it.projectSlug) + '">' + esc(it.projectTitle) + '</a><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div>' +
-              '<p style="margin:0;line-height:1.55">' + esc(it.text) + '</p>' +
-              '<button class="cap ul" type="button" data-del-note="' + esc(it.id) + '">Delete</button></div>';
+              '<div>' + editHtml + '</div>' +
+              '<div class="ac-row-actions"><button class="cap ul" type="button" data-edit-ac-note="' + esc(it.id) + '">Edit</button><button class="cap ul" type="button" data-del-note="' + esc(it.id) + '">Delete</button></div></div>';
           }).join('');
+          $$('[data-edit-ac-note]', body).forEach(function (b) {
+            b.addEventListener('click', function () { editingNoteId = b.getAttribute('data-edit-ac-note'); render(); });
+          });
+          $$('[data-cancel-ac-note]', body).forEach(function (b) {
+            b.addEventListener('click', function () { editingNoteId = null; render(); });
+          });
+          $$('[data-ac-note-edit]', body).forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+              e.preventDefault();
+              var sb = $('button[type="submit"]', f); sb.disabled = true;
+              c.updateNote(f.getAttribute('data-ac-note-edit'), f.getAttribute('data-slug'), f.getAttribute('data-title'), f.elements.editText.value.trim()).then(function () {
+                editingNoteId = null;
+                showToast('Note updated.');
+                render();
+              }).catch(function (err) {
+                showToast(c.friendlyError(err));
+                sb.disabled = false;
+              });
+            });
+          });
           $$('[data-del-note]', body).forEach(function (b) {
             b.addEventListener('click', function () {
               c.deleteNote(b.getAttribute('data-del-note')).then(function () { showToast('Note deleted.'); render(); });
             });
           });
         }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load notes right now.</p>'; });
+
       } else if (activeTab === 'profile') {
         var prof = snap.profile || { displayName: u.displayName, company: '', role: '', preferredCity: 'New York' };
         body.innerHTML = '<div class="ac-prof-grid">' +
@@ -1362,33 +1567,254 @@
             });
           }
         });
+
       } else if (activeTab === 'admin' && snap.isAdmin) {
-        body.innerHTML = '<p class="ext-empty">Loading Studio Desk...</p>';
-        c.getAllInquiriesAdmin().then(function (items) {
-          var inRev = items.filter(function (x) { return x.status === 'in_review'; }).length;
-          var sched = items.filter(function (x) { return x.status === 'scheduled'; }).length;
-          body.innerHTML = '<div class="ac-stats">' +
-            '<div class="ac-stat"><span class="disp h2 num">' + pad(items.length) + '</span><span class="cap-r">Total briefs</span></div>' +
-            '<div class="ac-stat"><span class="disp h2 num">' + pad(inRev) + '</span><span class="cap-r">In review</span></div>' +
-            '<div class="ac-stat"><span class="disp h2 num">' + pad(sched) + '</span><span class="cap-r">Scheduled</span></div></div>' +
-            (items.length ? items.map(function (it) {
-              return '<div class="ac-row" data-adm-id="' + esc(it.id) + '"><span class="cap-r num">' + esc(it.dateLabel || '') + '</span>' +
-                '<div class="ac-row-b"><span class="disp h3">' + esc(it.name) + (it.company ? ' \u2014 ' + esc(it.company) : '') + '</span><p>' + esc(it.brief || 'No note') + '</p><span class="ext-meta">' + esc(it.email) + ' \u00b7 ' + esc((it.services || []).join(', ')) + ' \u00b7 ' + esc(it.budget) + '</span></div>' +
-                '<select class="ac-select" data-adm-city><option value="New York"' + (it.assignedCity === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (it.assignedCity === 'Lisbon' ? ' selected' : '') + '>Lisbon</option><option value="Both studios"' + (it.assignedCity === 'Both studios' ? ' selected' : '') + '>Both studios</option></select>' +
-                '<select class="ac-select" data-adm-status><option value="received"' + (it.status === 'received' ? ' selected' : '') + '>Received</option><option value="in_review"' + (it.status === 'in_review' ? ' selected' : '') + '>In review</option><option value="scheduled"' + (it.status === 'scheduled' ? ' selected' : '') + '>Scheduled</option><option value="archived"' + (it.status === 'archived' ? ' selected' : '') + '>Archived</option></select>' +
-                '<button class="cap ul" type="button" data-adm-del>Delete</button></div>';
-            }).join('') : '<p class="ext-empty">No incoming client briefs yet.</p>');
-          $$('[data-adm-id]', body).forEach(function (row) {
-            var id = row.getAttribute('data-adm-id');
-            var citySel = $('[data-adm-city]', row), statusSel = $('[data-adm-status]', row);
-            function save() { c.updateInquiryStatusAdmin(id, statusSel.value, citySel.value).then(function () { showToast('Brief updated.'); }); }
-            citySel.addEventListener('change', save);
-            statusSel.addEventListener('change', save);
-            $('[data-adm-del]', row).addEventListener('click', function () {
-              c.deleteInquiry(id).then(function () { showToast('Brief deleted.'); render(); });
+        var subNavHtml = '<div class="desk-subtabs"><div class="desk-subtabs-nav" role="tablist">' +
+          '<button class="ix-btn' + (deskTab === 'briefs' ? ' is-on' : '') + '" type="button" data-desk-tab="briefs">Briefs</button>' +
+          '<button class="ix-btn' + (deskTab === 'cases' ? ' is-on' : '') + '" type="button" data-desk-tab="cases">Case Studies<sup>' + pad(snap.dynamicCases.length) + '</sup></button>' +
+          '<button class="ix-btn' + (deskTab === 'journal' ? ' is-on' : '') + '" type="button" data-desk-tab="journal">Journal<sup>' + pad(snap.dynamicJournals.length) + '</sup></button>' +
+          '<button class="ix-btn' + (deskTab === 'subscribers' ? ' is-on' : '') + '" type="button" data-desk-tab="subscribers">Subscribers</button>' +
+          '<button class="ix-btn' + (deskTab === 'comments' ? ' is-on' : '') + '" type="button" data-desk-tab="comments">Comments</button>' +
+          '</div><span class="cap-r" style="color:var(--ink-2)">Partner CMS &amp; Ledger</span></div><div id="deskPanel"><p class="ext-empty">Loading...</p></div>';
+        body.innerHTML = subNavHtml;
+        $$('[data-desk-tab]', body).forEach(function (b) {
+          b.addEventListener('click', function () { deskTab = b.getAttribute('data-desk-tab'); render(); });
+        });
+        var panel = $('#deskPanel', body);
+
+        if (deskTab === 'briefs') {
+          c.getAllInquiriesAdmin().then(function (items) {
+            var inRev = items.filter(function (x) { return x.status === 'in_review'; }).length;
+            var sched = items.filter(function (x) { return x.status === 'scheduled'; }).length;
+            var filtered = deskBriefFilter === 'All' ? items : items.filter(function (x) { return x.status === deskBriefFilter; });
+            panel.innerHTML = '<div class="ac-stats">' +
+              '<div class="ac-stat"><span class="disp h2 num">' + pad(items.length) + '</span><span class="cap-r">Total briefs</span></div>' +
+              '<div class="ac-stat"><span class="disp h2 num">' + pad(inRev) + '</span><span class="cap-r">In review</span></div>' +
+              '<div class="ac-stat"><span class="disp h2 num">' + pad(sched) + '</span><span class="cap-r">Scheduled</span></div></div>' +
+              '<div class="desk-filter-bar"><span class="cap">Filter status</span>' +
+              ['All', 'received', 'in_review', 'scheduled', 'archived'].map(function (st) {
+                return '<button class="ix-btn' + (deskBriefFilter === st ? ' is-on' : '') + '" type="button" data-bf="' + st + '">' + (st === 'All' ? 'All' : statusLabels[st]) + '</button>';
+              }).join('') + '</div>' +
+              (filtered.length ? filtered.map(function (it) {
+                return '<div class="desk-adm-brief" data-adm-id="' + esc(it.id) + '">' +
+                  '<span class="cap-r num">' + esc(it.dateLabel || '') + '</span>' +
+                  '<div class="ac-row-b"><span class="disp h3">' + esc(it.name) + (it.company ? ' \u2014 ' + esc(it.company) : '') + '</span>' +
+                  '<p>' + esc(it.brief || 'No note provided.') + '</p>' +
+                  '<span class="ext-meta">' + esc(it.email) + (it.role ? ' \u00b7 ' + esc(it.role) : '') + ' \u00b7 ' + esc((it.services || []).join(', ')) + ' \u00b7 ' + esc(it.budget) + ' \u00b7 ' + esc(it.start || 'Flexible') + '</span>' +
+                  renderAttachmentLinks(it) + '</div>' +
+                  '<div class="desk-adm-controls">' +
+                  '<select class="ac-select" data-adm-city><option value="New York"' + (it.assignedCity === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (it.assignedCity === 'Lisbon' ? ' selected' : '') + '>Lisbon</option><option value="Both studios"' + (it.assignedCity === 'Both studios' ? ' selected' : '') + '>Both studios</option></select>' +
+                  '<select class="ac-select" data-adm-status><option value="received"' + (it.status === 'received' ? ' selected' : '') + '>Received</option><option value="in_review"' + (it.status === 'in_review' ? ' selected' : '') + '>In review</option><option value="scheduled"' + (it.status === 'scheduled' ? ' selected' : '') + '>Scheduled</option><option value="archived"' + (it.status === 'archived' ? ' selected' : '') + '>Archived</option></select>' +
+                  '<button class="cap ul" style="width:max-content" type="button" data-adm-del>Delete</button></div>' +
+                  '<div class="desk-adm-reply"><textarea data-adm-reply maxlength="2000" placeholder="Write a studio partner reply visible in client account...">' + esc(it.studioReply || '') + '</textarea>' +
+                  '<button class="save-btn" type="button" data-adm-save-reply>Save reply &amp; status</button></div>' +
+                  '</div>';
+              }).join('') : '<p class="ext-empty">No matching client briefs.</p>');
+            $$('[data-bf]', panel).forEach(function (b) {
+              b.addEventListener('click', function () { deskBriefFilter = b.getAttribute('data-bf'); render(); });
+            });
+            $$('[data-adm-id]', panel).forEach(function (row) {
+              var id = row.getAttribute('data-adm-id');
+              var citySel = $('[data-adm-city]', row), statusSel = $('[data-adm-status]', row), replyBox = $('[data-adm-reply]', row);
+              function save(msgText) {
+                c.updateInquiryStatusAdmin(id, statusSel.value, citySel.value, replyBox.value.trim()).then(function () {
+                  showToast(msgText || 'Brief updated.');
+                }).catch(function (err) { showToast(c.friendlyError(err)); });
+              }
+              citySel.addEventListener('change', function () { save('Studio routing updated.'); });
+              statusSel.addEventListener('change', function () { save('Brief status updated.'); });
+              $('[data-adm-save-reply]', row).addEventListener('click', function () { save('Reply saved to client portal.'); });
+              $('[data-adm-del]', row).addEventListener('click', function () {
+                c.deleteInquiry(id).then(function () { showToast('Brief deleted.'); render(); });
+              });
+            });
+          }).catch(function () { panel.innerHTML = '<p class="ext-empty">Could not load incoming briefs.</p>'; });
+
+        } else if (deskTab === 'cases') {
+          var cmsCases = snap.dynamicCases || [];
+          var editCase = editingCaseSlug ? cmsCases.filter(function (x) { return x.slug === editingCaseSlug; })[0] : null;
+          var discSet = {};
+          ((editCase && editCase.disciplines) || ['Strategy']).forEach(function (d) { discSet[d] = true; });
+          panel.innerHTML = '<div class="desk-split">' +
+            '<div><span class="cap paren" style="display:block;margin-bottom:14px">Published CMS case studies (' + pad(cmsCases.length) + ')</span>' +
+            '<div class="desk-list">' +
+            (cmsCases.length ? cmsCases.map(function (cs) {
+              return '<div class="desk-item"><div class="desk-item-main"><span class="cap">' + esc(cs.client) + ' \u00b7 ' + cs.year + '</span><span class="desk-item-title">' + esc(cs.title) + '</span><span class="ext-meta">' + esc((cs.disciplines || []).join(', ')) + ' \u00b7 ' + esc(cs.city) + '</span></div>' +
+                '<div class="desk-item-actions"><a class="cap ul" href="#case/' + esc(cs.slug) + '">Open</a><button class="cap ul" type="button" data-cms-edit-case="' + esc(cs.slug) + '">Edit</button><button class="cap ul" type="button" data-cms-del-case="' + esc(cs.slug) + '">Delete</button></div></div>';
+            }).join('') : '<p class="ext-empty">No CMS case studies published yet. Curated archive entries remain live; use the form to publish new client work directly to Firestore.</p>') +
+            '</div></div>' +
+            '<form class="desk-panel" id="cmsCaseForm"><span class="cap paren">' + (editCase ? 'Edit case study' : 'Publish new case study') + '</span>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Client</span><input name="client" maxlength="100" value="' + esc((editCase && editCase.client) || '') + '" required></label>' +
+            '<label class="field"><span class="cap">Slug ID</span><input name="slug" maxlength="80" value="' + esc((editCase && editCase.slug) || '') + '" placeholder="auto-from-client-title"' + (editCase ? ' readonly' : '') + '></label></div>' +
+            '<label class="field"><span class="cap">Project title</span><input name="title" maxlength="160" value="' + esc((editCase && editCase.title) || '') + '" required></label>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Year</span><input type="number" name="year" min="2000" max="2100" value="' + esc((editCase && editCase.year) || 2026) + '" required></label>' +
+            '<label class="field"><span class="cap">City</span><input name="city" maxlength="80" value="' + esc((editCase && editCase.city) || 'New York') + '" required></label></div>' +
+            '<div><span class="cap" style="display:block;margin-bottom:4px">Disciplines</span><div class="desk-checks">' +
+            S.DISCIPLINES.map(function (d) { return '<label class="desk-check"><input type="checkbox" name="disciplines" value="' + d + '"' + (discSet[d] ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') +
+            '</div></div>' +
+            '<label class="field"><span class="cap">Editorial dek</span><textarea name="dek" maxlength="500" required>' + esc((editCase && editCase.dek) || '') + '</textarea></label>' +
+            '<label class="field"><span class="cap">Case summary</span><textarea name="summary" maxlength="2000" required>' + esc((editCase && editCase.summary) || '') + '</textarea></label>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Role</span><input name="role" maxlength="120" value="' + esc((editCase && editCase.role) || 'Brand strategy, identity') + '"></label>' +
+            '<label class="field"><span class="cap">Markets</span><input name="markets" maxlength="120" value="' + esc((editCase && editCase.markets) || 'Global') + '"></label></div>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Duration</span><input name="duration" maxlength="80" value="' + esc((editCase && editCase.duration) || '6 months') + '"></label>' +
+            '<label class="field"><span class="cap">Team</span><input name="team" maxlength="120" value="' + esc((editCase && editCase.team) || 'Carvalho & Reyes') + '"></label></div>' +
+            '<label class="field"><span class="cap">Cover image URL (optional — procedural studio plate if blank)</span><input type="url" name="imageUrl" maxlength="500" value="' + esc((editCase && editCase.imageUrl) || '') + '" placeholder="https://..."></label>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Outcome number</span><input type="number" name="outcomeNum" value="' + esc(editCase ? editCase.outcomeNum : 42) + '"></label>' +
+            '<label class="field"><span class="cap">Unit &amp; label</span><div style="display:flex;gap:10px"><input name="outcomeUnit" maxlength="16" style="width:70px" value="' + esc((editCase && editCase.outcomeUnit) || '%') + '" placeholder="%"><input name="outcomeLabel" maxlength="80" value="' + esc((editCase && editCase.outcomeLabel) || 'Direct growth') + '" placeholder="Metric label"></div></label></div>' +
+            '<div class="action-row"><button class="auth-submit" style="width:auto" type="submit">' + (editCase ? 'Update case study' : 'Publish case study') + '</button>' +
+            (editCase ? '<button class="cap ul" type="button" id="cmsCancelCase">Cancel edit</button>' : '') + '</div></form></div>';
+          $$('[data-cms-edit-case]', panel).forEach(function (b) {
+            b.addEventListener('click', function () { editingCaseSlug = b.getAttribute('data-cms-edit-case'); render(); });
+          });
+          var cancelCase = $('#cmsCancelCase', panel);
+          if (cancelCase) cancelCase.addEventListener('click', function () { editingCaseSlug = null; render(); });
+          $$('[data-cms-del-case]', panel).forEach(function (b) {
+            b.addEventListener('click', function () {
+              var sl = b.getAttribute('data-cms-del-case');
+              c.deleteCaseStudy(sl).then(function () { if (editingCaseSlug === sl) editingCaseSlug = null; showToast('Case study removed.'); }).catch(function (err) { showToast(c.friendlyError(err)); });
             });
           });
-        }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load incoming briefs.</p>'; });
+          $('#cmsCaseForm', panel).addEventListener('submit', function (e) {
+            e.preventDefault();
+            var f = e.target;
+            var discs = $$('input[name="disciplines"]:checked', f).map(function (cb) { return cb.value; });
+            if (!discs.length) { showToast('Select at least one discipline.'); return; }
+            var sb = $('button[type="submit"]', f); sb.disabled = true;
+            c.upsertCaseStudy({
+              slug: f.elements.slug.value.trim(),
+              client: f.elements.client.value.trim(),
+              title: f.elements.title.value.trim(),
+              year: Number(f.elements.year.value),
+              city: f.elements.city.value.trim(),
+              disciplines: discs,
+              dek: f.elements.dek.value.trim(),
+              summary: f.elements.summary.value.trim(),
+              role: f.elements.role.value.trim(),
+              markets: f.elements.markets.value.trim(),
+              duration: f.elements.duration.value.trim(),
+              team: f.elements.team.value.trim(),
+              imageUrl: f.elements.imageUrl.value.trim(),
+              outcomeNum: Number(f.elements.outcomeNum.value),
+              outcomeUnit: f.elements.outcomeUnit.value.trim(),
+              outcomeLabel: f.elements.outcomeLabel.value.trim()
+            }).then(function () {
+              editingCaseSlug = null;
+              showToast('Case study published.');
+            }).catch(function (err) {
+              showToast(c.friendlyError(err));
+            }).finally(function () { sb.disabled = false; });
+          });
+
+        } else if (deskTab === 'journal') {
+          var cmsJournals = snap.dynamicJournals || [];
+          var editJn = editingJournalSlug ? cmsJournals.filter(function (x) { return x.slug === editingJournalSlug; })[0] : null;
+          panel.innerHTML = '<div class="desk-split">' +
+            '<div><span class="cap paren" style="display:block;margin-bottom:14px">Published CMS dispatches (' + pad(cmsJournals.length) + ')</span>' +
+            '<div class="desk-list">' +
+            (cmsJournals.length ? cmsJournals.map(function (jn) {
+              return '<div class="desk-item"><div class="desk-item-main"><span class="cap">' + esc(jn.topic) + ' \u00b7 ' + esc(jn.city) + '</span><span class="desk-item-title">' + esc(jn.title) + '</span><span class="ext-meta">' + esc(jn.author) + ' \u00b7 ' + esc(jn.dateLabel) + '</span></div>' +
+                '<div class="desk-item-actions"><a class="cap ul" href="#journal/' + esc(jn.slug) + '">Read</a><button class="cap ul" type="button" data-cms-edit-jn="' + esc(jn.slug) + '">Edit</button><button class="cap ul" type="button" data-cms-del-jn="' + esc(jn.slug) + '">Delete</button></div></div>';
+            }).join('') : '<p class="ext-empty">No CMS journal dispatches published yet. Publish a new studio essay on the right.</p>') +
+            '</div></div>' +
+            '<form class="desk-panel" id="cmsJnForm"><span class="cap paren">' + (editJn ? 'Edit journal dispatch' : 'Publish journal dispatch') + '</span>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Title</span><input name="title" maxlength="160" value="' + esc((editJn && editJn.title) || '') + '" required></label>' +
+            '<label class="field"><span class="cap">Slug ID</span><input name="slug" maxlength="80" value="' + esc((editJn && editJn.slug) || '') + '" placeholder="auto-from-title"' + (editJn ? ' readonly' : '') + '></label></div>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Topic</span><select name="topic">' +
+            ['Strategy', 'Photography', 'Material', 'Craft'].map(function (t) { return '<option value="' + t + '"' + (editJn && editJn.topic === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="field"><span class="cap">Desk city</span><select name="city"><option value="New York"' + (editJn && editJn.city === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (editJn && editJn.city === 'Lisbon' ? ' selected' : '') + '>Lisbon</option></select></label></div>' +
+            '<div class="desk-row-2"><label class="field"><span class="cap">Author</span><input name="author" maxlength="100" value="' + esc((editJn && editJn.author) || u.displayName) + '" required></label>' +
+            '<label class="field"><span class="cap">Date &amp; read time (min)</span><div style="display:flex;gap:10px"><input name="dateLabel" maxlength="40" value="' + esc((editJn && editJn.dateLabel) || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '"><input type="number" name="readMin" min="1" max="60" style="width:74px" value="' + esc((editJn && editJn.readMin) || 4) + '"></div></label></div>' +
+            '<label class="field"><span class="cap">Dek</span><textarea name="dek" maxlength="500" required>' + esc((editJn && editJn.dek) || '') + '</textarea></label>' +
+            '<label class="field"><span class="cap">Pull quote</span><input name="pullQuote" maxlength="400" value="' + esc((editJn && editJn.pullQuote) || '') + '"></label>' +
+            '<label class="field"><span class="cap">Essay paragraphs (separate paragraphs with a blank line)</span><textarea name="bodyText" style="min-height:140px" maxlength="6000" required>' + esc((editJn && editJn.bodyText) || '') + '</textarea></label>' +
+            '<label class="field"><span class="cap">Hero image URL (optional — procedural studio plate if blank)</span><input type="url" name="imageUrl" maxlength="500" value="' + esc((editJn && editJn.imageUrl) || '') + '" placeholder="https://..."></label>' +
+            '<div class="action-row"><button class="auth-submit" style="width:auto" type="submit">' + (editJn ? 'Update dispatch' : 'Publish dispatch') + '</button>' +
+            (editJn ? '<button class="cap ul" type="button" id="cmsCancelJn">Cancel edit</button>' : '') + '</div></form></div>';
+          $$('[data-cms-edit-jn]', panel).forEach(function (b) {
+            b.addEventListener('click', function () { editingJournalSlug = b.getAttribute('data-cms-edit-jn'); render(); });
+          });
+          var cancelJn = $('#cmsCancelJn', panel);
+          if (cancelJn) cancelJn.addEventListener('click', function () { editingJournalSlug = null; render(); });
+          $$('[data-cms-del-jn]', panel).forEach(function (b) {
+            b.addEventListener('click', function () {
+              var sl = b.getAttribute('data-cms-del-jn');
+              c.deleteJournalPost(sl).then(function () { if (editingJournalSlug === sl) editingJournalSlug = null; showToast('Dispatch removed.'); }).catch(function (err) { showToast(c.friendlyError(err)); });
+            });
+          });
+          $('#cmsJnForm', panel).addEventListener('submit', function (e) {
+            e.preventDefault();
+            var f = e.target, sb = $('button[type="submit"]', f); sb.disabled = true;
+            c.upsertJournalPost({
+              slug: f.elements.slug.value.trim(),
+              title: f.elements.title.value.trim(),
+              topic: f.elements.topic.value,
+              city: f.elements.city.value,
+              author: f.elements.author.value.trim(),
+              dateLabel: f.elements.dateLabel.value.trim(),
+              readMin: Number(f.elements.readMin.value),
+              dek: f.elements.dek.value.trim(),
+              pullQuote: f.elements.pullQuote.value.trim(),
+              bodyText: f.elements.bodyText.value.trim(),
+              imageUrl: f.elements.imageUrl.value.trim()
+            }).then(function () {
+              editingJournalSlug = null;
+              showToast('Dispatch published.');
+            }).catch(function (err) {
+              showToast(c.friendlyError(err));
+            }).finally(function () { sb.disabled = false; });
+          });
+
+        } else if (deskTab === 'subscribers') {
+          c.getAllNewsletterAdmin().then(function (subs) {
+            panel.innerHTML = '<div class="action-row" style="justify-content:space-between;margin-bottom:20px">' +
+              '<span class="cap paren">Quarterly dispatches (' + pad(subs.length) + ' subscribers)</span>' +
+              (subs.length ? '<button class="save-btn" type="button" id="deskExportCsv">Export CSV</button>' : '') + '</div>' +
+              (subs.length ? subs.map(function (s) {
+                return '<div class="desk-sub-row"><span>' + esc(s.email) + '</span><span class="cap-r">' + esc(s.city) + '</span><span class="ext-meta">' + esc(s.ownerId === 'guest' ? 'Guest' : 'Member') + (s.dateLabel ? ' \u00b7 ' + esc(s.dateLabel) : '') + '</span>' +
+                  '<button class="cap ul" type="button" data-del-sub="' + esc(s.id) + '">Remove</button></div>';
+              }).join('') : '<p class="ext-empty">No newsletter subscribers yet.</p>');
+            var expBtn = $('#deskExportCsv', panel);
+            if (expBtn) {
+              expBtn.addEventListener('click', function () {
+                var csvCell = function (v) { return '"' + String(v || '').replace(/"/g, '""') + '"'; };
+                var lines = ['email,city,type,subscribedAt'].concat(subs.map(function (s) {
+                  return [csvCell(s.email), csvCell(s.city), csvCell(s.ownerId === 'guest' ? 'guest' : 'member'), csvCell(s.dateLabel || '')].join(',');
+                }));
+                var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url; a.download = 'carvalho-reyes-subscribers.csv';
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+                showToast('Subscriber CSV exported.');
+              });
+            }
+            $$('[data-del-sub]', panel).forEach(function (b) {
+              b.addEventListener('click', function () {
+                c.deleteNewsletterAdmin(b.getAttribute('data-del-sub')).then(function () { showToast('Subscriber removed.'); render(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+              });
+            });
+          }).catch(function () { panel.innerHTML = '<p class="ext-empty">Could not load subscribers.</p>'; });
+
+        } else if (deskTab === 'comments') {
+          var threadSlugs = S.PROJECTS.map(function (p) { return p.slug; }).concat(S.JOURNAL.map(function (j) { return 'journal-' + j.slug; }));
+          c.getAllCommentsAdmin(threadSlugs).then(function (comments) {
+            panel.innerHTML = '<div style="margin-bottom:18px"><span class="cap paren">Reader moderation (' + pad(comments.length) + ' reflections)</span></div>' +
+              (comments.length ? comments.map(function (cm) {
+                var isJn = cm.slug.indexOf('journal-') === 0;
+                var href = isJn ? '#journal/' + cm.slug.replace(/^journal-/, '') : '#case/' + cm.slug;
+                return '<div class="ext-item"><div class="ext-item-head"><span class="cap">' + esc(cm.authorName) + ' \u00b7 <a class="ul" href="' + esc(href) + '">' + esc(cm.slug) + '</a></span><span class="ext-meta">' + esc(cm.dateLabel || '') + '</span></div>' +
+                  '<p>' + esc(cm.text) + '</p>' +
+                  '<div class="ext-actions"><button type="button" data-mod-del="' + esc(cm.id) + '" data-mod-slug="' + esc(cm.slug) + '">Remove comment</button></div></div>';
+              }).join('') : '<p class="ext-empty">No reader comments across published cases or dispatches yet.</p>');
+            $$('[data-mod-del]', panel).forEach(function (b) {
+              b.addEventListener('click', function () {
+                c.deleteComment(b.getAttribute('data-mod-slug'), b.getAttribute('data-mod-del')).then(function () { showToast('Comment removed.'); render(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+              });
+            });
+          }).catch(function () { panel.innerHTML = '<p class="ext-empty">Could not load reader comments.</p>'; });
+        }
       }
     }
     render();
@@ -1452,11 +1878,15 @@
 
   /* ---------- Search Palette ---------- */
   var searchBack = $('#searchBack'), searchInput = $('#searchInput'), searchRes = $('#searchRes');
-  var SEARCH_INDEX = [].concat(
-    S.PROJECTS.map(function (p) { return { kind: 'Case', title: p.client + ' \u2014 ' + p.title, meta: p.year, href: '#case/' + p.slug, q: (p.client + ' ' + p.title + ' ' + p.city + ' ' + p.disciplines.join(' ')).toLowerCase() }; }),
-    S.JOURNAL.map(function (j) { return { kind: 'Journal', title: j.title, meta: j.topic, href: '#journal/' + j.slug, q: (j.title + ' ' + j.topic + ' ' + j.author + ' ' + j.city).toLowerCase() }; }),
-    S.PEOPLE.map(function (p) { return { kind: 'Studio', title: p.name, meta: p.city, href: '#about', q: (p.name + ' ' + p.role + ' ' + p.city).toLowerCase() }; })
-  );
+  var SEARCH_INDEX = [];
+  function rebuildSearchIndex() {
+    SEARCH_INDEX = [].concat(
+      S.PROJECTS.map(function (p) { return { kind: 'Case', title: p.client + ' \u2014 ' + p.title, meta: p.year, href: '#case/' + p.slug, q: (p.client + ' ' + p.title + ' ' + p.city + ' ' + p.disciplines.join(' ')).toLowerCase() }; }),
+      S.JOURNAL.map(function (j) { return { kind: 'Journal', title: j.title, meta: j.topic, href: '#journal/' + j.slug, q: (j.title + ' ' + j.topic + ' ' + j.author + ' ' + j.city).toLowerCase() }; }),
+      S.PEOPLE.map(function (p) { return { kind: 'Studio', title: p.name, meta: p.city, href: '#about', q: (p.name + ' ' + p.role + ' ' + p.city).toLowerCase() }; })
+    );
+  }
+  rebuildSearchIndex();
   function renderSearch(q) {
     var needle = String(q || '').trim().toLowerCase();
     var hits = needle ? SEARCH_INDEX.filter(function (x) { return x.q.indexOf(needle) > -1; }) : SEARCH_INDEX.slice(0, 8);
@@ -1520,14 +1950,103 @@
     }
   });
 
-  window.addEventListener('studio-cloud-ready', syncHeaderAuth);
-  window.addEventListener('studio-cloud-change', syncHeaderAuth);
+  var lastCmsSig = '';
+  function syncCmsData() {
+    var c = cloud(), snap = c ? c.getSnapshot() : null;
+    if (!snap || !snap.cmsLoaded) return;
+    var cmsCases = snap.dynamicCases || [];
+    var cmsJournals = snap.dynamicJournals || [];
+    var sig = cmsCases.map(function (x) { return x.slug + ':' + x.title + ':' + x.year + ':' + (x.imageUrl || ''); }).join('|') + '||' +
+      cmsJournals.map(function (x) { return x.slug + ':' + x.title + ':' + (x.imageUrl || ''); }).join('|');
+    if (sig === lastCmsSig) return;
+    lastCmsSig = sig;
+
+    var cmsCaseMap = {};
+    var mappedCases = cmsCases.map(function (cs) {
+      cmsCaseMap[cs.slug] = true;
+      var s = seedHash(cs.slug);
+      var pal = ['stone', 'fennimore', 'orla', 'halden', 'atlas', 'mira', 'cote', 'northbound', 'vessel'][s % 9];
+      registerCmsMedia(cs.slug + '-hero', 'still', pal, s, cs.title, cs.imageUrl);
+      registerCmsMedia(cs.slug + '-banner', 'room', pal, s + 1, cs.title, cs.imageUrl);
+      registerCmsMedia(cs.slug + '-a', 'arch', pal, s + 2, cs.title, cs.imageUrl);
+      registerCmsMedia(cs.slug + '-b', 'vessels', pal, s + 3, cs.title, cs.imageUrl);
+      registerCmsMedia(cs.slug + '-c', 'fold', pal, s + 4, cs.title, cs.imageUrl);
+      return {
+        slug: cs.slug,
+        client: cs.client,
+        title: cs.title,
+        year: cs.year,
+        city: cs.city,
+        disciplines: cs.disciplines && cs.disciplines.length ? cs.disciplines : ['Strategy'],
+        deep: false,
+        dek: cs.dek,
+        meta: {
+          Role: cs.role || 'Brand strategy',
+          Markets: cs.markets || 'Global',
+          Duration: cs.duration || '6 months',
+          Team: cs.team || 'Carvalho & Reyes'
+        },
+        summary: cs.summary,
+        outcomes: [{ n: cs.outcomeNum || 100, unit: cs.outcomeUnit || '', label: cs.outcomeLabel || 'Outcome' }]
+      };
+    });
+    S.PROJECTS = mappedCases.concat(BASE_PROJECTS.filter(function (p) { return !cmsCaseMap[p.slug]; }));
+
+    var cmsJnMap = {};
+    var mappedJournals = cmsJournals.map(function (jn, i) {
+      cmsJnMap[jn.slug] = true;
+      var s = seedHash(jn.slug);
+      var pal = ['stone', 'fennimore', 'orla', 'halden', 'atlas', 'mira'][s % 6];
+      var mediaId = 'journal-' + jn.slug;
+      registerCmsMedia(mediaId, 'fold', pal, s, jn.title, jn.imageUrl);
+      var paras = String(jn.bodyText || '').split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean);
+      if (!paras.length) paras = [jn.dek];
+      return {
+        slug: jn.slug,
+        n: pad(i + 1),
+        title: jn.title,
+        topic: jn.topic || 'Strategy',
+        city: jn.city || 'New York',
+        date: jn.dateLabel || '2026',
+        readMin: jn.readMin || 4,
+        author: jn.author || 'Carvalho & Reyes',
+        media: mediaId,
+        dek: jn.dek,
+        pullQuote: jn.pullQuote || jn.dek,
+        body: paras
+      };
+    });
+    var staticJournals = BASE_JOURNAL.filter(function (j) { return !cmsJnMap[j.slug]; });
+    S.JOURNAL = mappedJournals.concat(staticJournals).map(function (j, i) { return Object.assign({}, j, { n: pad(i + 1) }); });
+
+    var workSup = $('[data-nav="work"] sup', hdr);
+    if (workSup) workSup.textContent = pad(S.PROJECTS.length);
+    var jnSup = $('[data-nav="journal"] sup', hdr);
+    if (jnSup) jnSup.textContent = pad(S.JOURNAL.length);
+    rebuildSearchIndex();
+
+    if (curRoute) {
+      var parsed = parse();
+      if (curRoute.name === 'home' || curRoute.name === 'work' || curRoute.name === 'journal' || (parsed && parsed.name === 'case' && curRoute.name !== 'case')) {
+        mount(parsed || curRoute);
+        startReveals();
+      }
+    }
+  }
+
+  function onCloudEvent() {
+    syncHeaderAuth();
+    syncCmsData();
+  }
+  window.addEventListener('studio-cloud-ready', onCloudEvent);
+  window.addEventListener('studio-cloud-change', onCloudEvent);
 
   /* ---------- boot ---------- */
   window.addEventListener('hashchange', go);
   var clockTimer = setInterval(tickClocks, 1000);
   window.addEventListener('pagehide', function () { clearInterval(clockTimer); });
   go();
+  onCloudEvent();
   requestAnimationFrame(frame);
 
   // test hooks for automated verification

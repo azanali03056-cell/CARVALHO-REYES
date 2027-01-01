@@ -35,6 +35,11 @@ function cleanStr(val: unknown, max: number): string {
 }
 
 function makeSlugId(raw: string): string {
+  const s = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_\-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  return s || 'item';
+}
+
+function preserveSlugId(raw: string): string {
   const s = String(raw || '').trim().replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 80);
   return s || 'item';
 }
@@ -46,6 +51,10 @@ function formatTs(ts: unknown): string {
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
   return '';
+}
+
+function tsSeconds(ts: unknown): number {
+  return (ts as Timestamp | undefined)?.seconds || 0;
 }
 
 export interface StudioUserProfile {
@@ -92,6 +101,9 @@ export interface InquiryRecord {
   budget: string;
   start: string;
   brief: string;
+  attachedSlugs: string[];
+  referenceUrl: string;
+  studioReply: string;
   status: 'received' | 'in_review' | 'scheduled' | 'archived';
   assignedCity: 'New York' | 'Lisbon' | 'Both studios';
   createdAt?: unknown;
@@ -115,6 +127,44 @@ export interface NewsletterRecord {
   email: string;
   city: 'New York' | 'Lisbon' | 'Both';
   createdAt?: unknown;
+  dateLabel?: string;
+}
+
+export interface CaseStudyRecord {
+  slug: string;
+  client: string;
+  title: string;
+  year: number;
+  city: string;
+  disciplines: string[];
+  dek: string;
+  summary: string;
+  role: string;
+  markets: string;
+  duration: string;
+  team: string;
+  imageUrl: string;
+  outcomeNum: number;
+  outcomeUnit: string;
+  outcomeLabel: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface JournalPostRecord {
+  slug: string;
+  title: string;
+  topic: 'Strategy' | 'Photography' | 'Material' | 'Craft';
+  city: 'New York' | 'Lisbon';
+  dateLabel: string;
+  readMin: number;
+  author: string;
+  dek: string;
+  pullQuote: string;
+  bodyText: string;
+  imageUrl: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 let currentUser: User | null = null;
@@ -122,12 +172,16 @@ let authReady = false;
 let isAdminFlag = false;
 let savedMap: Record<string, SavedItemRecord> = {};
 let userProfile: StudioUserProfile | null = null;
+let dynamicCases: CaseStudyRecord[] = [];
+let dynamicJournals: JournalPostRecord[] = [];
+let cmsLoaded = false;
 
 type Listener = (state: CloudStateSnapshot) => void;
 const listeners = new Set<Listener>();
 
 export interface CloudStateSnapshot {
   authReady: boolean;
+  cmsLoaded: boolean;
   user: {
     uid: string;
     email: string;
@@ -139,11 +193,14 @@ export interface CloudStateSnapshot {
   isAdmin: boolean;
   savedSlugs: string[];
   savedItems: SavedItemRecord[];
+  dynamicCases: CaseStudyRecord[];
+  dynamicJournals: JournalPostRecord[];
 }
 
 function getSnapshot(): CloudStateSnapshot {
   return {
     authReady,
+    cmsLoaded,
     user: currentUser
       ? {
           uid: currentUser.uid,
@@ -157,6 +214,8 @@ function getSnapshot(): CloudStateSnapshot {
     isAdmin: isAdminFlag,
     savedSlugs: Object.keys(savedMap),
     savedItems: Object.values(savedMap),
+    dynamicCases: dynamicCases.slice(),
+    dynamicJournals: dynamicJournals.slice(),
   };
 }
 
@@ -182,7 +241,6 @@ async function checkAdmin(user: User): Promise<boolean> {
   if (user.email === ADMIN_EMAIL && user.emailVerified) {
     return true;
   }
-  const path = `admins/${user.uid}`;
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
     return snap.exists();
@@ -239,6 +297,48 @@ async function loadSavedItems(uid: string): Promise<Record<string, SavedItemReco
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
+
+async function getPublishedCaseStudies(): Promise<CaseStudyRecord[]> {
+  const path = 'case_studies';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(50)));
+    return snap.docs
+      .map((d) => d.data() as CaseStudyRecord)
+      .sort((a, b) => (b.year - a.year) || (tsSeconds(b.createdAt) - tsSeconds(a.createdAt)));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+async function getPublishedJournalPosts(): Promise<JournalPostRecord[]> {
+  const path = 'journal_posts';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(50)));
+    return snap.docs
+      .map((d) => d.data() as JournalPostRecord)
+      .sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+async function refreshCms(): Promise<void> {
+  try {
+    const [cases, journals] = await Promise.all([
+      getPublishedCaseStudies(),
+      getPublishedJournalPosts(),
+    ]);
+    dynamicCases = cases;
+    dynamicJournals = journals;
+  } catch (err) {
+    console.warn('Studio CMS load warning:', err);
+  } finally {
+    cmsLoaded = true;
+    emit();
+  }
+}
+
+void refreshCms();
 
 async function hydrateUser(user: User | null): Promise<void> {
   currentUser = user;
@@ -368,7 +468,7 @@ async function updateUserProfile(patch: {
 
 /* ---------- Saved Items API ---------- */
 function isSaved(slug: string): boolean {
-  return Boolean(savedMap[makeSlugId(slug)]);
+  return Boolean(savedMap[preserveSlugId(slug)]);
 }
 
 async function toggleSavedItem(item: {
@@ -380,7 +480,7 @@ async function toggleSavedItem(item: {
 }): Promise<boolean> {
   const user = auth.currentUser;
   if (!user) throw new Error('AUTH_REQUIRED');
-  const slug = makeSlugId(item.slug);
+  const slug = preserveSlugId(item.slug);
   const path = `users/${user.uid}/saved/${slug}`;
   const ref = doc(db, 'users', user.uid, 'saved', slug);
   try {
@@ -415,18 +515,14 @@ async function getNotes(projectSlug?: string): Promise<CaseNoteRecord[]> {
   const path = `users/${user.uid}/notes`;
   try {
     const q = projectSlug
-      ? query(collection(db, path), where('projectSlug', '==', makeSlugId(projectSlug)), limit(50))
+      ? query(collection(db, path), where('projectSlug', '==', preserveSlugId(projectSlug)), limit(50))
       : query(collection(db, path), limit(100));
     const snap = await getDocs(q);
     const items: CaseNoteRecord[] = snap.docs.map((d) => {
       const data = d.data() as Omit<CaseNoteRecord, 'id'>;
       return { id: d.id, ...data, dateLabel: formatTs(data.updatedAt || data.createdAt) };
     });
-    return items.sort((a, b) => {
-      const ta = (a.updatedAt as Timestamp | undefined)?.seconds || 0;
-      const tb = (b.updatedAt as Timestamp | undefined)?.seconds || 0;
-      return tb - ta;
-    });
+    return items.sort((a, b) => tsSeconds(b.updatedAt || b.createdAt) - tsSeconds(a.updatedAt || a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -440,7 +536,7 @@ async function addNote(projectSlug: string, projectTitle: string, text: string):
   const path = `users/${user.uid}/notes`;
   const payload = {
     ownerId: user.uid,
-    projectSlug: makeSlugId(projectSlug),
+    projectSlug: preserveSlugId(projectSlug),
     projectTitle: cleanStr(projectTitle, 140) || projectSlug,
     text: cleanText,
     createdAt: serverTimestamp(),
@@ -454,7 +550,7 @@ async function addNote(projectSlug: string, projectTitle: string, text: string):
   }
 }
 
-async function updateNote(noteId: string, projectSlug: string, projectTitle: string, text: string): Promise<void> {
+async function updateNote(noteId: string, _projectSlug: string, _projectTitle: string, text: string): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error('AUTH_REQUIRED');
   const cleanText = cleanStr(text, 2000);
@@ -482,6 +578,28 @@ async function deleteNote(noteId: string): Promise<void> {
 }
 
 /* ---------- Project Inquiries API ---------- */
+function cleanSlugList(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of list) {
+    const s = preserveSlugId(String(item || ''));
+    if (s && ID_RE.test(s) && !seen.has(s)) {
+      seen.add(s);
+      out.push(s.slice(0, 80));
+    }
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+function cleanRefUrl(raw: unknown): string {
+  const s = cleanStr(raw, 400);
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  return cleanStr('https://' + s, 400);
+}
+
 async function submitInquiry(input: {
   name: string;
   role: string;
@@ -491,6 +609,8 @@ async function submitInquiry(input: {
   budget: string;
   start: string;
   brief: string;
+  attachedSlugs?: string[];
+  referenceUrl?: string;
   assignedCity: 'New York' | 'Lisbon' | 'Both studios';
 }): Promise<string> {
   const user = auth.currentUser;
@@ -515,6 +635,9 @@ async function submitInquiry(input: {
     budget: cleanStr(input.budget, 60) || 'Not specified',
     start: cleanStr(input.start, 60) || 'Flexible',
     brief: cleanStr(input.brief, 2500),
+    attachedSlugs: cleanSlugList(input.attachedSlugs),
+    referenceUrl: cleanRefUrl(input.referenceUrl),
+    studioReply: '',
     status: 'received' as const,
     assignedCity,
     createdAt: serverTimestamp(),
@@ -538,16 +661,46 @@ async function getMyInquiries(): Promise<InquiryRecord[]> {
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => {
-        const data = d.data() as Omit<InquiryRecord, 'id'>;
-        return { id: d.id, ...data, dateLabel: formatTs(data.createdAt) };
+        const data = d.data() as Partial<InquiryRecord>;
+        return {
+          attachedSlugs: [],
+          referenceUrl: '',
+          studioReply: '',
+          ...data,
+          id: d.id,
+          dateLabel: formatTs(data.createdAt),
+        } as InquiryRecord;
       })
-      .sort((a, b) => {
-        const ta = (a.createdAt as Timestamp | undefined)?.seconds || 0;
-        const tb = (b.createdAt as Timestamp | undefined)?.seconds || 0;
-        return tb - ta;
-      });
+      .sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+async function updateMyInquiry(
+  inquiryId: string,
+  patch: {
+    brief: string;
+    budget: string;
+    start: string;
+    attachedSlugs?: string[];
+    referenceUrl?: string;
+  }
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('AUTH_REQUIRED');
+  const path = `inquiries/${inquiryId}`;
+  try {
+    await updateDoc(doc(db, 'inquiries', inquiryId), {
+      brief: cleanStr(patch.brief, 2500),
+      budget: cleanStr(patch.budget, 60) || 'Not specified',
+      start: cleanStr(patch.start, 60) || 'Flexible',
+      attachedSlugs: cleanSlugList(patch.attachedSlugs),
+      referenceUrl: cleanRefUrl(patch.referenceUrl),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -559,14 +712,17 @@ async function getAllInquiriesAdmin(): Promise<InquiryRecord[]> {
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => {
-        const data = d.data() as Omit<InquiryRecord, 'id'>;
-        return { id: d.id, ...data, dateLabel: formatTs(data.createdAt) };
+        const data = d.data() as Partial<InquiryRecord>;
+        return {
+          attachedSlugs: [],
+          referenceUrl: '',
+          studioReply: '',
+          ...data,
+          id: d.id,
+          dateLabel: formatTs(data.createdAt),
+        } as InquiryRecord;
       })
-      .sort((a, b) => {
-        const ta = (a.createdAt as Timestamp | undefined)?.seconds || 0;
-        const tb = (b.createdAt as Timestamp | undefined)?.seconds || 0;
-        return tb - ta;
-      });
+      .sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -575,13 +731,15 @@ async function getAllInquiriesAdmin(): Promise<InquiryRecord[]> {
 async function updateInquiryStatusAdmin(
   inquiryId: string,
   status: 'received' | 'in_review' | 'scheduled' | 'archived',
-  assignedCity: 'New York' | 'Lisbon' | 'Both studios'
+  assignedCity: 'New York' | 'Lisbon' | 'Both studios',
+  studioReply?: string
 ): Promise<void> {
   const path = `inquiries/${inquiryId}`;
   try {
     await updateDoc(doc(db, 'inquiries', inquiryId), {
       status,
       assignedCity,
+      studioReply: cleanStr(studioReply ?? '', 2000),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -598,9 +756,9 @@ async function deleteInquiry(inquiryId: string): Promise<void> {
   }
 }
 
-/* ---------- Public Comments API ---------- */
+/* ---------- Public Comments API & Admin Moderation ---------- */
 async function getComments(slug: string): Promise<CommentRecord[]> {
-  const safeSlug = makeSlugId(slug);
+  const safeSlug = preserveSlugId(slug);
   const path = `discussions/${safeSlug}/comments`;
   try {
     const q = query(collection(db, path), limit(40));
@@ -610,20 +768,35 @@ async function getComments(slug: string): Promise<CommentRecord[]> {
         const data = d.data() as Omit<CommentRecord, 'id'>;
         return { id: d.id, ...data, dateLabel: formatTs(data.createdAt) };
       })
-      .sort((a, b) => {
-        const ta = (a.createdAt as Timestamp | undefined)?.seconds || 0;
-        const tb = (b.createdAt as Timestamp | undefined)?.seconds || 0;
-        return tb - ta;
-      });
+      .sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 
+async function getAllCommentsAdmin(slugs: string[]): Promise<CommentRecord[]> {
+  if (!auth.currentUser || !isAdminFlag) return [];
+  const uniqueSlugs = Array.from(new Set(slugs.map(preserveSlugId).filter((s) => ID_RE.test(s)))).slice(0, 60);
+  const results = await Promise.all(
+    uniqueSlugs.map(async (slug) => {
+      try {
+        const snap = await getDocs(query(collection(db, 'discussions', slug, 'comments'), limit(20)));
+        return snap.docs.map((d) => {
+          const data = d.data() as Omit<CommentRecord, 'id'>;
+          return { id: d.id, ...data, dateLabel: formatTs(data.createdAt) };
+        });
+      } catch {
+        return [] as CommentRecord[];
+      }
+    })
+  );
+  return results.flat().sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
+}
+
 async function addComment(slug: string, text: string): Promise<CommentRecord> {
   const user = auth.currentUser;
   if (!user) throw new Error('AUTH_REQUIRED');
-  const safeSlug = makeSlugId(slug);
+  const safeSlug = preserveSlugId(slug);
   const cleanText = cleanStr(text, 1000);
   if (!cleanText) throw new Error('Write a note before posting.');
   const authorName = cleanStr(
@@ -647,7 +820,7 @@ async function addComment(slug: string, text: string): Promise<CommentRecord> {
 }
 
 async function deleteComment(slug: string, commentId: string): Promise<void> {
-  const safeSlug = makeSlugId(slug);
+  const safeSlug = preserveSlugId(slug);
   const path = `discussions/${safeSlug}/comments/${commentId}`;
   try {
     await deleteDoc(doc(db, path));
@@ -656,7 +829,7 @@ async function deleteComment(slug: string, commentId: string): Promise<void> {
   }
 }
 
-/* ---------- Newsletter API ---------- */
+/* ---------- Newsletter API & Admin Export ---------- */
 async function subscribeNewsletter(email: string, city: 'New York' | 'Lisbon' | 'Both'): Promise<void> {
   const user = auth.currentUser;
   const cleanEmail = cleanStr(email, 160);
@@ -688,13 +861,37 @@ async function subscribeNewsletter(email: string, city: 'New York' | 'Lisbon' | 
 async function getMyNewsletterSub(): Promise<NewsletterRecord | null> {
   const user = auth.currentUser;
   if (!user) return null;
-  const path = `newsletter/${user.uid}`;
   try {
     const snap = await getDoc(doc(db, 'newsletter', user.uid));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as Omit<NewsletterRecord, 'id'>) };
   } catch {
     return null;
+  }
+}
+
+async function getAllNewsletterAdmin(): Promise<NewsletterRecord[]> {
+  if (!auth.currentUser || !isAdminFlag) return [];
+  const path = 'newsletter';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(200)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data() as Omit<NewsletterRecord, 'id'>;
+        return { id: d.id, ...data, dateLabel: formatTs(data.createdAt) };
+      })
+      .sort((a, b) => tsSeconds(b.createdAt) - tsSeconds(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+async function deleteNewsletterAdmin(subId: string): Promise<void> {
+  const path = `newsletter/${subId}`;
+  try {
+    await deleteDoc(doc(db, 'newsletter', subId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -725,6 +922,165 @@ async function unsubscribeNewsletter(): Promise<void> {
   }
 }
 
+/* ---------- Studio CMS Admin API ---------- */
+async function upsertCaseStudy(input: {
+  slug?: string;
+  client: string;
+  title: string;
+  year: number;
+  city: string;
+  disciplines: string[];
+  dek: string;
+  summary: string;
+  role?: string;
+  markets?: string;
+  duration?: string;
+  team?: string;
+  imageUrl?: string;
+  outcomeNum?: number;
+  outcomeUnit?: string;
+  outcomeLabel?: string;
+}): Promise<CaseStudyRecord> {
+  if (!auth.currentUser || !isAdminFlag) throw new Error('Admin access required.');
+  const client = cleanStr(input.client, 100);
+  const title = cleanStr(input.title, 160);
+  if (!client || !title) throw new Error('Client and project title are required.');
+  const slug = makeSlugId(input.slug || `${client}-${title}`);
+  const disciplines = (input.disciplines || [])
+    .map((d) => cleanStr(d, 40))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!disciplines.length) throw new Error('Select at least one discipline.');
+  const yearNum = Math.min(2100, Math.max(2000, Number(input.year) || new Date().getFullYear()));
+  const dek = cleanStr(input.dek, 500);
+  const summary = cleanStr(input.summary, 2000);
+  if (!dek || !summary) throw new Error('Dek and project summary are required.');
+
+  const path = `case_studies/${slug}`;
+  const ref = doc(db, 'case_studies', slug);
+  try {
+    const existing = await getDoc(ref);
+    const baseData = {
+      slug,
+      client,
+      title,
+      year: yearNum,
+      city: cleanStr(input.city, 80) || 'New York',
+      disciplines,
+      dek,
+      summary,
+      role: cleanStr(input.role || disciplines.join(', '), 120),
+      markets: cleanStr(input.markets || 'Global', 120),
+      duration: cleanStr(input.duration || '6 months', 80),
+      team: cleanStr(input.team || 'Carvalho & Reyes', 120),
+      imageUrl: cleanStr(input.imageUrl || '', 500),
+      outcomeNum: Number.isFinite(Number(input.outcomeNum)) ? Number(input.outcomeNum) : 100,
+      outcomeUnit: cleanStr(input.outcomeUnit || '%', 16),
+      outcomeLabel: cleanStr(input.outcomeLabel || 'Client outcome', 80),
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      await updateDoc(ref, baseData);
+    } else {
+      await setDoc(ref, {
+        ...baseData,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await refreshCms();
+    return baseData as CaseStudyRecord;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+async function deleteCaseStudy(slug: string): Promise<void> {
+  if (!auth.currentUser || !isAdminFlag) throw new Error('Admin access required.');
+  const safeSlug = makeSlugId(slug);
+  const path = `case_studies/${safeSlug}`;
+  try {
+    await deleteDoc(doc(db, 'case_studies', safeSlug));
+    await refreshCms();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+async function upsertJournalPost(input: {
+  slug?: string;
+  title: string;
+  topic: 'Strategy' | 'Photography' | 'Material' | 'Craft';
+  city: 'New York' | 'Lisbon';
+  dateLabel?: string;
+  readMin?: number;
+  author: string;
+  dek: string;
+  pullQuote?: string;
+  bodyText: string;
+  imageUrl?: string;
+}): Promise<JournalPostRecord> {
+  if (!auth.currentUser || !isAdminFlag) throw new Error('Admin access required.');
+  const title = cleanStr(input.title, 160);
+  const author = cleanStr(input.author, 100);
+  const dek = cleanStr(input.dek, 500);
+  const bodyText = cleanStr(input.bodyText, 6000);
+  if (!title || !author || !dek || !bodyText) {
+    throw new Error('Title, author, summary dek, and essay body are required.');
+  }
+  const slug = makeSlugId(input.slug || title);
+  const allowedTopics = ['Strategy', 'Photography', 'Material', 'Craft'] as const;
+  const topic = allowedTopics.includes(input.topic) ? input.topic : 'Strategy';
+  const city: 'New York' | 'Lisbon' = input.city === 'Lisbon' ? 'Lisbon' : 'New York';
+  const readMin = Math.min(60, Math.max(1, Math.round(Number(input.readMin) || 4)));
+  const dateLabel =
+    cleanStr(input.dateLabel, 40) ||
+    new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+  const path = `journal_posts/${slug}`;
+  const ref = doc(db, 'journal_posts', slug);
+  try {
+    const existing = await getDoc(ref);
+    const baseData = {
+      slug,
+      title,
+      topic,
+      city,
+      dateLabel,
+      readMin,
+      author,
+      dek,
+      pullQuote: cleanStr(input.pullQuote || dek, 400),
+      bodyText,
+      imageUrl: cleanStr(input.imageUrl || '', 500),
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      await updateDoc(ref, baseData);
+    } else {
+      await setDoc(ref, {
+        ...baseData,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await refreshCms();
+    return baseData as JournalPostRecord;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+async function deleteJournalPost(slug: string): Promise<void> {
+  if (!auth.currentUser || !isAdminFlag) throw new Error('Admin access required.');
+  const safeSlug = makeSlugId(slug);
+  const path = `journal_posts/${safeSlug}`;
+  try {
+    await deleteDoc(doc(db, 'journal_posts', safeSlug));
+    await refreshCms();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 function friendlyError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (msg.includes('auth/popup-closed-by-user')) return 'Sign-in window was closed before finishing.';
@@ -747,6 +1103,7 @@ function friendlyError(err: unknown): string {
 const StudioCloud = {
   getSnapshot,
   subscribe,
+  refreshCms,
   signInWithGoogle,
   signUpWithEmail,
   signInWithEmail,
@@ -762,16 +1119,26 @@ const StudioCloud = {
   deleteNote,
   submitInquiry,
   getMyInquiries,
+  updateMyInquiry,
   getAllInquiriesAdmin,
   updateInquiryStatusAdmin,
   deleteInquiry,
   getComments,
+  getAllCommentsAdmin,
   addComment,
   deleteComment,
   subscribeNewsletter,
   getMyNewsletterSub,
+  getAllNewsletterAdmin,
+  deleteNewsletterAdmin,
   updateMyNewsletterCity,
   unsubscribeNewsletter,
+  getPublishedCaseStudies,
+  upsertCaseStudy,
+  deleteCaseStudy,
+  getPublishedJournalPosts,
+  upsertJournalPost,
+  deleteJournalPost,
   friendlyError,
   isValidId: (s: string) => ID_RE.test(s),
 };

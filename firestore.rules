@@ -77,8 +77,8 @@ service cloud.firestore {
     }
 
     function isValidInquiry(data) {
-      return data.keys().hasAll(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'attachedSlugs', 'referenceUrl', 'studioReply', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'attachedSlugs', 'referenceUrl', 'studioReply', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.role is string && data.role.size() <= 120
@@ -88,6 +88,9 @@ service cloud.firestore {
         && data.budget is string && data.budget.size() <= 60
         && data.start is string && data.start.size() <= 60
         && data.brief is string && data.brief.size() <= 2500
+        && data.attachedSlugs is list && data.attachedSlugs.size() <= 8 && (data.attachedSlugs.size() == 0 || (data.attachedSlugs[0] is string && data.attachedSlugs[0].size() <= 80))
+        && data.referenceUrl is string && data.referenceUrl.size() <= 400
+        && data.studioReply is string && data.studioReply.size() <= 2000
         && data.status is string && data.status in ['received', 'in_review', 'scheduled', 'archived']
         && data.assignedCity is string && data.assignedCity in ['New York', 'Lisbon', 'Both studios']
         && data.createdAt is timestamp
@@ -111,6 +114,47 @@ service cloud.firestore {
         && isValidEmail(data.email)
         && data.city is string && data.city in ['New York', 'Lisbon', 'Both']
         && data.createdAt is timestamp;
+    }
+
+    function isValidCaseStudy(data, slug) {
+      return data.keys().hasAll(['slug', 'client', 'title', 'year', 'city', 'disciplines', 'dek', 'summary', 'role', 'markets', 'duration', 'team', 'imageUrl', 'outcomeNum', 'outcomeUnit', 'outcomeLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'client', 'title', 'year', 'city', 'disciplines', 'dek', 'summary', 'role', 'markets', 'duration', 'team', 'imageUrl', 'outcomeNum', 'outcomeUnit', 'outcomeLabel', 'createdAt', 'updatedAt'])
+        && data.slug is string && data.slug == slug && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.client is string && data.client.size() >= 1 && data.client.size() <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.disciplines is list && data.disciplines.size() >= 1 && data.disciplines.size() <= 4 && data.disciplines[0] is string && data.disciplines[0].size() <= 40
+        && data.dek is string && data.dek.size() >= 1 && data.dek.size() <= 500
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000
+        && data.role is string && data.role.size() <= 120
+        && data.markets is string && data.markets.size() <= 120
+        && data.duration is string && data.duration.size() <= 80
+        && data.team is string && data.team.size() <= 120
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.outcomeNum is number
+        && data.outcomeUnit is string && data.outcomeUnit.size() <= 16
+        && data.outcomeLabel is string && data.outcomeLabel.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalPost(data, slug) {
+      return data.keys().hasAll(['slug', 'title', 'topic', 'city', 'dateLabel', 'readMin', 'author', 'dek', 'pullQuote', 'bodyText', 'imageUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'title', 'topic', 'city', 'dateLabel', 'readMin', 'author', 'dek', 'pullQuote', 'bodyText', 'imageUrl', 'createdAt', 'updatedAt'])
+        && data.slug is string && data.slug == slug && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.topic is string && data.topic in ['Strategy', 'Photography', 'Material', 'Craft']
+        && data.city is string && data.city in ['New York', 'Lisbon']
+        && data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 40
+        && data.readMin is number && data.readMin >= 1 && data.readMin <= 60
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 100
+        && data.dek is string && data.dek.size() >= 1 && data.dek.size() <= 500
+        && data.pullQuote is string && data.pullQuote.size() <= 400
+        && data.bodyText is string && data.bodyText.size() >= 1 && data.bodyText.size() <= 6000
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // ---------- Admin Role Markers ----------
@@ -140,7 +184,6 @@ service cloud.firestore {
 
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-      // Saved bookmarks (case studies & journal essays)
       match /saved/{slug} {
         allow get: if isValidId(userId) && isValidId(slug) && (isOwner(userId) || isAdmin());
         allow list: if isOwner(userId) || isAdmin();
@@ -156,7 +199,6 @@ service cloud.firestore {
         allow delete: if isValidId(userId) && isValidId(slug) && (isOwner(userId) || isAdmin());
       }
 
-      // Private project notes
       match /notes/{noteId} {
         allow get: if isValidId(userId) && isValidId(noteId) && (isOwner(userId) || isAdmin());
         allow list: if isOwner(userId) || isAdmin();
@@ -195,6 +237,7 @@ service cloud.firestore {
       allow create: if isValidId(inquiryId)
         && isValidInquiry(incoming())
         && incoming().status == 'received'
+        && incoming().studioReply == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
@@ -209,11 +252,12 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedCity', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedCity', 'studioReply', 'updatedAt'])) ||
           (existing().ownerId == request.auth.uid
             && existing().status != 'archived'
             && incoming().status == existing().status
-            && incoming().diff(existing()).affectedKeys().hasOnly(['brief', 'budget', 'start', 'updatedAt']))
+            && incoming().studioReply == existing().studioReply
+            && incoming().diff(existing()).affectedKeys().hasOnly(['brief', 'budget', 'start', 'attachedSlugs', 'referenceUrl', 'updatedAt']))
         );
 
       allow delete: if isValidId(inquiryId)
@@ -268,6 +312,48 @@ service cloud.firestore {
       allow delete: if isValidId(subId)
         && isSignedIn()
         && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Dynamic Studio CMS: Case Studies ----------
+    match /case_studies/{slug} {
+      allow get: if isValidId(slug);
+      allow list: if true;
+
+      allow create: if isValidId(slug)
+        && isAdmin()
+        && isValidCaseStudy(incoming(), slug)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(slug)
+        && isAdmin()
+        && isValidCaseStudy(incoming(), slug)
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(slug) && isAdmin();
+    }
+
+    // ---------- Dynamic Studio CMS: Journal Dispatches ----------
+    match /journal_posts/{slug} {
+      allow get: if isValidId(slug);
+      allow list: if true;
+
+      allow create: if isValidId(slug)
+        && isAdmin()
+        && isValidJournalPost(incoming(), slug)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(slug)
+        && isAdmin()
+        && isValidJournalPost(incoming(), slug)
+        && incoming().slug == existing().slug
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(slug) && isAdmin();
     }
   }
 }
