@@ -1,0 +1,16 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.vercel
+
+# Local environment & secret config files (never commit to GitHub)
+.env
+.env.*
+!.env.example
+*.local
+firebase-applet-config.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db

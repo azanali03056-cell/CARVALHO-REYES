@@ -14,6 +14,12 @@ const WRAPPER_META_FILES = new Set([
   'metadata.json',
   'vite.config.ts',
   'vite.config.mjs',
+  'firebase-applet-config.json',
+  'firebase-blueprint.json',
+  'firestore.rules',
+  'eslint.config.mjs',
+  'security_spec.md',
+  'vercel.json',
 ]);
 
 const SKIP_DIRS = new Set([
@@ -25,6 +31,34 @@ const SKIP_DIRS = new Set([
   '.build-outputs',
   'public',
 ]);
+
+const VIRTUAL_FB_ID = 'virtual:firebase-default-config';
+const RESOLVED_VIRTUAL_FB_ID = '\0' + VIRTUAL_FB_ID;
+
+function readLocalFirebaseWebConfig(): Record<string, string> {
+  const cfgPath = resolve(rootDir, 'firebase-applet-config.json');
+  if (!existsSync(cfgPath)) return {};
+  try {
+    const raw = JSON.parse(readFileSync(cfgPath, 'utf-8')) as Record<string, unknown>;
+    const allowed = [
+      'projectId',
+      'appId',
+      'apiKey',
+      'authDomain',
+      'firestoreDatabaseId',
+      'storageBucket',
+      'messagingSenderId',
+    ];
+    const out: Record<string, string> = {};
+    for (const key of allowed) {
+      const val = raw[key];
+      if (typeof val === 'string' && val) out[key] = val;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 function discoverHtmlInputs(
   dir: string,
@@ -119,6 +153,7 @@ function aisSyncStaticAndImportmapPlugin(table: ImportmapTable): Plugin {
     name: 'ais-sync-static-and-importmap',
     enforce: 'pre',
     resolveId(id: string) {
+      if (id === VIRTUAL_FB_ID) return RESOLVED_VIRTUAL_FB_ID;
       const mapped = resolveImportmapSpecifier(id, table);
       if (!mapped) return null;
       if (
@@ -130,6 +165,12 @@ function aisSyncStaticAndImportmapPlugin(table: ImportmapTable): Plugin {
         return { id: mapped, external: true };
       }
       return { id, external: true };
+    },
+    load(id: string) {
+      if (id === RESOLVED_VIRTUAL_FB_ID) {
+        return `export default ${JSON.stringify(readLocalFirebaseWebConfig())};`;
+      }
+      return null;
     },
     transformIndexHtml: {
       order: 'post',
