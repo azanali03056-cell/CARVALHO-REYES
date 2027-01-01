@@ -111,12 +111,26 @@
         return '<div class="ft-col"><span class="cap paren">' + s.city + '</span>' + s.addr.map(function (a) { return '<span class="cap-r">' + esc(a) + '</span>'; }).join('') +
           '<span class="cap-r">Local time <b class="clk num" data-tz="' + s.tz + '">--:--</b></span></div>';
       }).join('') +
-      '<div class="ft-col"><span class="cap paren">Index</span><a class="cap-r ul" href="#home">Index</a><a class="cap-r ul" href="#work">Work</a><a class="cap-r ul" href="#about">Studio</a><a class="cap-r ul" href="#journal">Journal</a><a class="cap-r ul" href="#contact">Contact</a></div>' +
-      '<div class="ft-col"><span class="cap paren">Write to us</span><a class="ft-mail ul" href="mailto:' + S.EMAIL + '">' + S.EMAIL + '</a><span class="cap-r">New business \u2014 In\u00eas Carvalho</span></div>' +
+      '<div class="ft-col"><span class="cap paren">Index</span><a class="cap-r ul" href="#home">Index</a><a class="cap-r ul" href="#work">Work</a><a class="cap-r ul" href="#about">Studio</a><a class="cap-r ul" href="#journal">Journal</a><a class="cap-r ul" href="#contact">Contact</a><a class="cap-r ul" href="#account">Account</a></div>' +
+      '<div class="ft-col"><span class="cap paren">Dispatches</span><a class="ft-mail ul" href="mailto:' + S.EMAIL + '">' + S.EMAIL + '</a>' +
+      '<form class="ft-news" id="ftNewsForm" novalidate>' +
+      '<div class="ft-news-row"><input type="email" name="email" placeholder="Get quarterly dispatches" aria-label="Email for newsletter"><button class="cap ul" type="submit">Join</button></div>' +
+      '<div class="ft-news-cities" role="group" aria-label="Dispatch city">' +
+      '<button type="button" class="is-on" data-nc="Both">Both</button>' +
+      '<button type="button" data-nc="New York">NY</button>' +
+      '<button type="button" data-nc="Lisbon">Lisbon</button></div>' +
+      '<span class="ft-news-msg" id="ftNewsMsg" role="status"></span></form></div>' +
       '</div>' +
       '<div class="ft-word" aria-label="Carvalho and Reyes"><span class="ft-word-in lt" aria-hidden="true">' + word + '</span></div>' +
-      '<div class="wrap"><div class="ft-base"><span class="cap-r">Carvalho &amp; Reyes \u2014 Fictional brand studio template. All projects, clients, and people shown are invented.</span><button class="cap-r ul" type="button" data-top>Back to top</button></div></div>' +
+      '<div class="wrap"><div class="ft-base"><span class="cap-r">Carvalho &amp; Reyes \u2014 Independent Brand Studio, New York &amp; Lisbon.</span><button class="cap-r ul" type="button" data-top>Back to top</button></div></div>' +
       '</footer>';
+  }
+
+  function cloud() { return window.StudioCloud || null; }
+  function saveBtnMarkup(slug, kind, title, subtitle, media) {
+    var c = cloud();
+    var saved = c && c.isSaved(slug);
+    return '<button class="save-btn' + (saved ? ' is-saved' : '') + '" type="button" data-save-slug="' + esc(slug) + '" data-save-kind="' + esc(kind) + '" data-save-title="' + esc(title) + '" data-save-subtitle="' + esc(subtitle) + '" data-save-media="' + esc(media) + '" aria-pressed="' + (saved ? 'true' : 'false') + '">' + (saved ? 'Saved' : 'Save') + '</button>';
   }
 
   /* ================= TEMPLATES ================= */
@@ -196,7 +210,7 @@
       heading('h1', 'mega', 'Eight briefs,\nanswered.', 'Archive') +
       '<p class="st wk-dek" data-rv>Every project here began as a conversation at one of two tables. Filter by discipline or sort by year, and hover a title to bring its plate forward.</p></div>' +
       '<div class="wk-bar" data-rv><div class="ix-row wk-filters" role="group" aria-label="Discipline">' + filterButtons('data-f') + '</div>' +
-      '<div class="ix-row wk-sort" role="group" aria-label="Sort"><span class="cap-r" style="color:var(--ink-3)">Sort</span>' +
+      '<div class="ix-row wk-sort" role="group" aria-label="Sort"><button class="search-trigger" type="button" data-open-search>Search</button><span class="cap-r" style="color:var(--ink-3)">Sort</span>' +
       '<button class="ix-btn is-on" type="button" data-s="new">Newest</button><button class="ix-btn" type="button" data-s="old">Oldest</button><button class="ix-btn" type="button" data-s="az">A\u2013Z</button></div></div>' +
       '</section>' +
       '<section class="wk-split g12 wrap">' +
@@ -220,13 +234,22 @@
     return '<section class="cs-head wrap"><div class="g12">' + heading('h1', 'mega', p.title, 'Case ' + pad(idx + 1) + ' \u2014 ' + p.year) + '</div>' +
       '<div class="cs-meta g12" data-rv>' + meta.map(function (m) { return '<div><span class="cap">' + m[0] + '</span><span class="cap-r">' + esc(m[1]) + '</span></div>'; }).join('') + '</div></section>' +
       '<div class="cs-hero" id="csHero">' + plate(p.slug + '-banner', { ratio: 0.56 }) + '</div>' +
-      '<section class="cs-dek g12 wrap"><a class="cs-back cap ul" href="#work">\u2190 All work</a><p class="st" data-rv>' + esc(p.dek) + '</p></section>';
+      '<section class="cs-dek g12 wrap"><div class="cs-back action-row"><a class="cap ul" href="#work">\u2190 All work</a>' +
+      saveBtnMarkup(p.slug, 'case', p.title, p.client + ' \u00b7 ' + p.year, p.slug + '-hero') +
+      '</div><p class="st" data-rv>' + esc(p.dek) + '</p></section>';
   }
   function caseNext(idx) {
     var n = S.PROJECTS[(idx + 1) % S.PROJECTS.length];
     return '<a class="cs-next" href="#case/' + n.slug + '" data-cur="Next" data-float="' + n.slug + '-hero">' +
       '<span class="cap paren">Next case</span><span class="disp mega lt" style="display:block" aria-label="' + esc(n.title) + '"><span aria-hidden="true">' + split(n.title) + '</span></span>' +
       '<span class="cap-r" style="display:block;margin-top:3vh">' + esc(n.client) + ' \u2014 ' + n.year + '</span></a>';
+  }
+  function caseExtensions(p) {
+    return '<section class="studio-ext wrap" id="csExt">' +
+      '<div class="ext-grid">' +
+      '<div class="ext-notes"><span class="cap paren">Private notes</span><h3 class="disp h3">Your table notes.</h3><p class="ext-meta">Stored privately in your account for this case study.</p><div id="csNotesBox"></div></div>' +
+      '<div class="ext-comments"><span class="cap paren">Discussion</span><h3 class="disp h3">Reader reflections.</h3><p class="ext-meta">Notes shared by visitors and clients on ' + esc(p.client) + '.</p><div id="csCommentsBox"></div></div>' +
+      '</div></section>';
   }
   function outcome(o) {
     return '<span class="disp mega"><span data-count="' + o.n + '">0</span><sub>' + (o.unit || '') + '</sub></span>';
@@ -237,8 +260,9 @@
     if (!p.deep) {
       return caseHead(p, idx) +
         '<section class="cs-sum g12 wrap"><span class="cap paren">In short</span><p data-rv>' + esc(p.summary) + '</p></section>' +
-        '<section class="cs-sum-pair g12 wrap">' + plate(s + '-cs1', { ratio: 0.8 }) + plate(s + '-b', { ratio: 1.25 }) + '</section>' +
+        '<section class="cs-sum-pair g12 wrap">' + plate(s + '-hero', { ratio: 0.8 }) + plate(s + '-b', { ratio: 1.25 }) + '</section>' +
         '<section class="wrap"><div class="cs-one g12">' + outcome(p.outcomes[0]) + '<span class="cap">' + esc(p.outcomes[0].label) + '</span></div></section>' +
+        caseExtensions(p) +
         caseNext(idx);
     }
     var ch = p.chapters;
@@ -259,13 +283,14 @@
       '</ol></div></aside>' +
       '<div class="cs-content" id="csContent">' +
       chapter(0) + chapter(1) +
-      '<div class="cs-pair">' + plate(s + '-cs1', { ratio: 1.25 }) + plate(s + '-b', { ratio: 1.33 }) + '</div>' +
+      '<div class="cs-pair">' + plate(s + '-hero', { ratio: 1.25 }) + plate(s + '-b', { ratio: 1.33 }) + '</div>' +
       chapter(2, '<figure class="cs-wide">' + plate(s + '-c', { ratio: 0.625 }) + '<figcaption class="cs-figcap cap-r">' + esc(MEDIA[s + '-c'].alt) + '</figcaption></figure>') +
       chapter(3) +
       '</div></section>' +
       '<section class="cs-quote">' + heading('blockquote', 'h1', '\u201c' + p.quote.text + '\u201d') + '<span class="cap-r" data-rv>' + esc(p.quote.by) + '</span></section>' +
       '<section class="wrap"><div class="cs-out g12">' + p.outcomes.map(function (o) { return '<div>' + outcome(o) + '<span class="cap">' + esc(o.label) + '</span></div>'; }).join('') + '</div></section>' +
       '<section class="cs-credits g12 wrap"><span class="cap paren">Credits</span><ul>' + p.credits.map(function (c) { return '<li class="cap-r">' + esc(c) + '</li>'; }).join('') + '</ul></section>' +
+      caseExtensions(p) +
       caseNext(idx);
   };
 
@@ -369,7 +394,8 @@
       var next = list[(idx + 1) % list.length];
       return '' +
         '<section class="jn-read wrap">' +
-        '<div class="jn-read-bar"><a class="cap ul" href="#journal">\u2190 All dispatches</a><span class="cap-r">' + esc(active.city) + ' \u2014 ' + esc(active.date) + ' \u00b7 ' + active.readMin + ' min read</span></div>' +
+        '<div class="jn-read-bar"><a class="cap ul" href="#journal">\u2190 All dispatches</a><div class="action-row"><span class="cap-r">' + esc(active.city) + ' \u2014 ' + esc(active.date) + ' \u00b7 ' + active.readMin + ' min read</span>' +
+        saveBtnMarkup('journal-' + active.slug, 'journal', active.title, active.author + ' \u00b7 ' + active.date, active.media) + '</div></div>' +
         '<div class="g12 jn-read-head">' +
         '<div class="jn-read-title">' + heading('h1', 'h1', active.title, 'No. ' + active.n + ' \u2014 ' + active.topic) + '</div>' +
         '<p class="st jn-read-dek" data-rv>' + esc(active.dek) + '</p>' +
@@ -382,6 +408,7 @@
         '<blockquote class="jn-quote disp h2">\u201c' + esc(active.pullQuote) + '\u201d</blockquote>' +
         active.body.slice(1).map(function (para) { return '<p>' + esc(para) + '</p>'; }).join('') +
         '</div></div>' +
+        '<section class="jn-ext"><span class="cap paren">Discussion</span><h3 class="disp h3">Reader reflections.</h3><div id="jnCommentsBox"></div></section>' +
         '<div class="rule"></div>' +
         '<a class="jn-next" href="#journal/' + next.slug + '" data-cur="(Read)">' +
         '<span class="cap paren">Next dispatch</span><span class="disp h2">' + esc(next.title) + '</span>' +
@@ -398,7 +425,7 @@
         var cnt = t === 'All' ? list.length : list.filter(function (x) { return x.topic === t; }).length;
         return '<button class="ix-btn' + (i ? '' : ' is-on') + '" type="button" data-jt="' + t + '">' + t + '<sup>' + pad(cnt) + '</sup></button>';
       }).join('') +
-      '</div><span class="cap-r" style="color:var(--ink-2)">New York &amp; Lisbon \u2014 2025</span></div></section>' +
+      '</div><button class="search-trigger" type="button" data-open-search>Search</button></div></section>' +
       (lead ? '<section class="jn-feat wrap"><a class="jn-feat-card g12" href="#journal/' + lead.slug + '" data-cur="(Read)">' +
         '<div class="jn-feat-img">' + plate(lead.media, { ratio: 0.72 }) + '</div>' +
         '<div class="jn-feat-txt"><span class="cap paren">Lead essay \u2014 ' + esc(lead.topic) + '</span>' +
@@ -418,6 +445,10 @@
       '</section>';
   };
 
+  T.account = function () {
+    return '<div id="acRoot" class="ac-wrap"><section class="ac-signed-out"><span class="cap paren">Studio Account</span><h1 class="disp h1">Loading your table.</h1></section></div>';
+  };
+
   /* ================= ROUTER ================= */
   function parse() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -425,6 +456,7 @@
     if (h === 'work') return { name: 'work' };
     if (h === 'about' || h === 'studio') return { name: 'about' };
     if (h === 'journal') return { name: 'journal' };
+    if (h === 'account') return { name: 'account' };
     var jm = h.match(/^journal\/([\w-]+)$/);
     if (jm) return { name: 'journal', slug: jm[1] };
     if (h === 'contact') return { name: 'contact' };
@@ -440,11 +472,12 @@
     if (r.name === 'work') return ['Archive', 'The work'];
     if (r.name === 'about') return ['Studio', 'Two tables'];
     if (r.name === 'journal') return ['Journal', r.slug ? 'Dispatch' : 'Notes'];
+    if (r.name === 'account') return ['Account', 'Your table'];
     if (r.name === 'contact') return ['Contact', 'Dear Studio'];
     return ['Case ' + pad(S.PROJECTS.indexOf(r.p) + 1), r.p.client];
   }
   function routeTitle(r) {
-    var l = r.name === 'case' ? r.p.client + ' \u2014 ' + r.p.title : { home: 'Brand Strategy, Editorial Campaigns & Digital Craft', work: 'Work', about: 'Studio', journal: 'Journal', contact: 'Contact' }[r.name];
+    var l = r.name === 'case' ? r.p.client + ' \u2014 ' + r.p.title : { home: 'Brand Strategy, Editorial Campaigns & Digital Craft', work: 'Work', about: 'Studio', journal: 'Journal', account: 'Account', contact: 'Contact' }[r.name];
     return 'CARVALHO & REYES \u2014 ' + l;
   }
 
@@ -541,9 +574,81 @@
   }
 
   /* ================= COMMON BEHAVIOUR ================= */
+  function showToast(msg) {
+    var t = $('#toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('is-on');
+    clearTimeout(t.__timer);
+    t.__timer = setTimeout(function () { t.classList.remove('is-on'); }, 3200);
+  }
+
+  function syncHeaderAuth() {
+    var c = cloud(), snap = c ? c.getSnapshot() : null;
+    var lbl = $('#authHeaderLabel'), mLbl = $('#menuAuthLabel');
+    if (snap && snap.user) {
+      var first = (snap.user.displayName || 'Account').split(' ')[0].slice(0, 14);
+      if (lbl) lbl.textContent = first;
+      if (mLbl) mLbl.textContent = 'Account';
+    } else {
+      if (lbl) lbl.textContent = 'Sign in';
+      if (mLbl) mLbl.textContent = 'Sign in';
+    }
+    $$('[data-save-slug]', view).forEach(function (btn) {
+      var saved = c && c.isSaved(btn.getAttribute('data-save-slug'));
+      btn.classList.toggle('is-saved', !!saved);
+      btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+      btn.textContent = saved ? 'Saved' : 'Save';
+    });
+  }
+
   function initCommon() {
     var topBtn = $('[data-top]', view);
     if (topBtn) topBtn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' }); });
+    $$('[data-open-search]', view).forEach(function (b) { b.addEventListener('click', openSearch); });
+    $$('[data-save-slug]', view).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var c = cloud();
+        if (!c || !c.getSnapshot().user) { openAuth('signin', 'Sign in to save items to your table.'); return; }
+        btn.disabled = true;
+        c.toggleSavedItem({
+          slug: btn.getAttribute('data-save-slug'),
+          kind: btn.getAttribute('data-save-kind'),
+          title: btn.getAttribute('data-save-title'),
+          subtitle: btn.getAttribute('data-save-subtitle'),
+          media: btn.getAttribute('data-save-media')
+        }).then(function (saved) {
+          syncHeaderAuth();
+          showToast(saved ? 'Saved to your table.' : 'Removed from saved items.');
+        }).catch(function (err) {
+          showToast(c.friendlyError(err));
+        }).finally(function () { btn.disabled = false; });
+      });
+    });
+    // Footer newsletter form
+    var nf = $('#ftNewsForm', view);
+    if (nf) {
+      var selectedCity = 'Both', msg = $('#ftNewsMsg', view);
+      $$('[data-nc]', nf).forEach(function (b) {
+        b.addEventListener('click', function () {
+          selectedCity = b.getAttribute('data-nc');
+          $$('[data-nc]', nf).forEach(function (x) { x.classList.toggle('is-on', x === b); });
+        });
+      });
+      nf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var c = cloud(), em = nf.elements.email.value.trim();
+        if (!c) { msg.textContent = 'Connecting to studio database...'; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { msg.textContent = 'Enter a valid email address.'; return; }
+        var sb = $('button[type="submit"]', nf); sb.disabled = true;
+        c.subscribeNewsletter(em, selectedCity).then(function () {
+          msg.textContent = 'Subscribed \u2014 ' + selectedCity + '.';
+          nf.elements.email.value = '';
+          showToast('Joined quarterly dispatches.');
+        }).catch(function (err) {
+          msg.textContent = c.friendlyError(err);
+        }).finally(function () { sb.disabled = false; });
+      });
+    }
+    syncHeaderAuth();
   }
 
   /* ---------- hover: cursor label, floating preview, magnetic ---------- */
@@ -860,6 +965,81 @@
     });
   };
 
+  function renderCommentsBox(container, slug) {
+    if (!container) return;
+    var c = cloud();
+    var snap = c ? c.getSnapshot() : { user: null, isAdmin: false };
+    container.innerHTML = (snap.user
+      ? '<form class="ext-form" data-comment-form><textarea name="text" maxlength="1000" placeholder="Share a quiet observation or note..." required></textarea><div class="ext-form-row"><span class="ext-meta">Posting as ' + esc(snap.user.displayName) + '</span><button class="save-btn" type="submit">Post note</button></div></form>'
+      : '<div class="ext-form"><p class="ext-empty">Sign in to join the discussion.</p><button class="save-btn" type="button" data-prompt-auth>Sign in to post</button></div>') +
+      '<div class="ext-list" data-comments-list><p class="ext-empty">Loading notes...</p></div>';
+    var promptBtn = $('[data-prompt-auth]', container);
+    if (promptBtn) promptBtn.addEventListener('click', function () { openAuth('signin', 'Sign in to post a note.'); });
+    var listEl = $('[data-comments-list]', container);
+    function load() {
+      if (!c) { listEl.innerHTML = '<p class="ext-empty">Connecting...</p>'; return; }
+      c.getComments(slug).then(function (items) {
+        if (!items.length) { listEl.innerHTML = '<p class="ext-empty">No reflections yet. Start the margin notes.</p>'; return; }
+        var curUid = c.getSnapshot().user ? c.getSnapshot().user.uid : null;
+        var adm = c.getSnapshot().isAdmin;
+        listEl.innerHTML = items.map(function (it) {
+          var canDel = curUid && (it.authorId === curUid || adm);
+          return '<div class="ext-item"><div class="ext-item-head"><span class="cap">' + esc(it.authorName) + '</span><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div>' +
+            '<p>' + esc(it.text) + '</p>' +
+            (canDel ? '<div class="ext-actions"><button type="button" data-del-comment="' + esc(it.id) + '">Delete</button></div>' : '') + '</div>';
+        }).join('');
+        $$('[data-del-comment]', listEl).forEach(function (b) {
+          b.addEventListener('click', function () {
+            c.deleteComment(slug, b.getAttribute('data-del-comment')).then(function () { showToast('Comment deleted.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+          });
+        });
+      }).catch(function () { listEl.innerHTML = '<p class="ext-empty">Could not load reflections right now.</p>'; });
+    }
+    var form = $('[data-comment-form]', container);
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var txt = form.elements.text.value.trim(); if (!txt) return;
+        var btn = $('button[type="submit"]', form); btn.disabled = true;
+        c.addComment(slug, txt).then(function () { form.reset(); showToast('Reflection posted.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); }).finally(function () { btn.disabled = false; });
+      });
+    }
+    load();
+  }
+
+  function renderCaseNotesBox(container, projectSlug, projectTitle) {
+    if (!container) return;
+    var c = cloud(), snap = c ? c.getSnapshot() : { user: null };
+    if (!snap.user) {
+      container.innerHTML = '<div class="ext-form"><p class="ext-empty">Keep private creative notes, material references, or feedback tied to this case study.</p><button class="save-btn" type="button" data-prompt-auth>Sign in for private notes</button></div>';
+      $('[data-prompt-auth]', container).addEventListener('click', function () { openAuth('signin', 'Sign in to keep private notes.'); });
+      return;
+    }
+    container.innerHTML = '<form class="ext-form" data-note-form><textarea name="text" maxlength="2000" placeholder="Add a private note on ' + esc(projectTitle) + '..." required></textarea><div class="ext-form-row"><span class="ext-meta">Only visible to you</span><button class="save-btn" type="submit">Save note</button></div></form><div class="ext-list" data-notes-list><p class="ext-empty">Loading notes...</p></div>';
+    var listEl = $('[data-notes-list]', container);
+    function load() {
+      c.getNotes(projectSlug).then(function (items) {
+        if (!items.length) { listEl.innerHTML = '<p class="ext-empty">No private notes yet for this case.</p>'; return; }
+        listEl.innerHTML = items.map(function (it) {
+          return '<div class="ext-item"><div class="ext-item-head"><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div><p>' + esc(it.text) + '</p><div class="ext-actions"><button type="button" data-del-note="' + esc(it.id) + '">Delete</button></div></div>';
+        }).join('');
+        $$('[data-del-note]', listEl).forEach(function (b) {
+          b.addEventListener('click', function () {
+            c.deleteNote(b.getAttribute('data-del-note')).then(function () { showToast('Note deleted.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); });
+          });
+        });
+      }).catch(function () { listEl.innerHTML = '<p class="ext-empty">Could not load notes.</p>'; });
+    }
+    var form = $('[data-note-form]', container);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var txt = form.elements.text.value.trim(); if (!txt) return;
+      var btn = $('button[type="submit"]', form); btn.disabled = true;
+      c.addNote(projectSlug, projectTitle, txt).then(function () { form.reset(); showToast('Private note saved.'); load(); }).catch(function (err) { showToast(c.friendlyError(err)); }).finally(function () { btn.disabled = false; });
+    });
+    load();
+  }
+
   INIT['case'] = function (r) {
     var hero = $('#csHero .plate'), img = hero && $('img', hero);
     hooks.push(function (y, vh) {
@@ -869,6 +1049,30 @@
       var amp = b.height * 0.06;
       img.style.setProperty('--py', clamp((vh / 2 - (b.top + b.height / 2)) * 0.12, -amp, amp).toFixed(1) + 'px');
     });
+    // Lightbox for case study plates
+    var galleryPlates = $$('.cs-hero .plate, .cs-pair .plate, .cs-wide .plate, .cs-sum-pair .plate', view);
+    var lbItems = galleryPlates.map(function (pl) {
+      var im = $('img', pl), id = im && im.getAttribute('data-media');
+      return { src: im ? im.src : '', alt: (id && MEDIA[id] && MEDIA[id].alt) || r.p.title };
+    });
+    galleryPlates.forEach(function (pl, idx) {
+      pl.setAttribute('role', 'button'); pl.setAttribute('tabindex', '0'); pl.setAttribute('aria-label', 'Inspect image');
+      var open = function () { openLightbox(lbItems.map(function (x, k) { var im = $('img', galleryPlates[k]); return { src: im ? im.src : x.src, alt: x.alt }; }), idx); };
+      pl.addEventListener('click', open);
+      pl.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+    // Notes & comments
+    renderCaseNotesBox($('#csNotesBox', view), r.p.slug, r.p.client + ' \u2014 ' + r.p.title);
+    renderCommentsBox($('#csCommentsBox', view), r.p.slug);
+    var onCloud = function () {
+      if (curRoute && curRoute.name === 'case' && curRoute.p.slug === r.p.slug) {
+        renderCaseNotesBox($('#csNotesBox', view), r.p.slug, r.p.client + ' \u2014 ' + r.p.title);
+        renderCommentsBox($('#csCommentsBox', view), r.p.slug);
+      }
+    };
+    window.addEventListener('studio-cloud-change', onCloud);
+    cleanups.push(function () { window.removeEventListener('studio-cloud-change', onCloud); });
+
     if (!r.p.deep) return;
     var content = $('#csContent'), chs = $$('.cs-ch', content), btns = $$('.cs-rail [data-go]'), rail = $('#railP');
     btns.forEach(function (b) {
@@ -956,21 +1160,46 @@
       if (bad.length) { err.textContent = 'Almost \u2014 we still need ' + bad.join(', ') + '.'; return; }
       var nyH = timeParts('America/New_York').h, lsH = timeParts('Europe/Lisbon').h;
       var awake = (nyH >= 8 && nyH < 20) && (lsH >= 8 && lsH < 20) ? 'both studios' : (lsH >= 8 && lsH < 20 ? 'Lisbon' : 'New York');
+      var assignedCity = awake === 'both studios' ? 'Both studios' : awake;
       var first = name.value.trim().split(' ')[0];
-      form.style.transition = 'opacity 400ms cubic-bezier(.65,.07,.075,.95)'; form.style.opacity = '0';
-      setTimeout(function () {
-        form.style.display = 'none';
-        done.innerHTML = heading('h2', 'h1', 'Thank you, ' + first + '. Your letter is on the table in ' + awake + '.', 'Received') +
-          '<p class="st" data-rv style="margin-top:4vh">Expect a reply within two working days. If it is urgent, call the studio that is awake.</p>' +
-          '<div data-rv>' + ab('Write another', '', '', 'button') + '</div>';
-        done.classList.add('is-on');
-        requestAnimationFrame(function () { requestAnimationFrame(function () { $$('.lt, [data-rv]', done).forEach(function (x) { x.classList.add('in'); }); }); });
-        $('button', done).addEventListener('click', function () {
-          form.reset(); $$('.ct-chip', form).forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-pressed', 'false'); });
-          inputs.forEach(fit); done.classList.remove('is-on'); done.innerHTML = '';
-          form.style.display = ''; requestAnimationFrame(function () { form.style.opacity = '1'; });
-        });
-      }, 420);
+      var services = $$('[data-group="help"] .ct-chip.is-on', form).map(function (x) { return x.getAttribute('data-v'); });
+      var budgetEl = $('[data-group="budget"] .ct-chip.is-on', form);
+      var startEl = $('[data-group="start"] .ct-chip.is-on', form);
+      var submitBtn = $('button[type="submit"]', form);
+      submitBtn.disabled = true; err.textContent = '';
+      var c = cloud();
+      var savePromise = c ? c.submitInquiry({
+        name: name.value.trim(),
+        role: form.elements.role.value.trim(),
+        company: form.elements.company.value.trim(),
+        email: email.value.trim(),
+        services: services,
+        budget: budgetEl ? budgetEl.getAttribute('data-v') : 'Not specified',
+        start: startEl ? startEl.getAttribute('data-v') : 'Flexible',
+        brief: form.elements.brief.value.trim(),
+        assignedCity: assignedCity
+      }) : Promise.resolve('');
+      savePromise.then(function () {
+        var signedIn = c && c.getSnapshot().user;
+        showToast('Brief stored and sent to ' + awake + '.');
+        form.style.transition = 'opacity 400ms cubic-bezier(.65,.07,.075,.95)'; form.style.opacity = '0';
+        setTimeout(function () {
+          form.style.display = 'none';
+          done.innerHTML = heading('h2', 'h1', 'Thank you, ' + first + '. Your letter is on the table in ' + awake + '.', 'Received') +
+            '<p class="st" data-rv style="margin-top:4vh">Saved to our studio ledger. Expect a reply within two working days.</p>' +
+            '<div class="action-row" style="margin-top:4vh" data-rv>' + ab('Write another', '', '', 'button') +
+            (signedIn ? '<a class="ab ab-pill" href="#account"><span class="ab-t">Track in account</span></a>' : '') + '</div>';
+          done.classList.add('is-on');
+          requestAnimationFrame(function () { requestAnimationFrame(function () { $$('.lt, [data-rv]', done).forEach(function (x) { x.classList.add('in'); }); }); });
+          $('button', done).addEventListener('click', function () {
+            form.reset(); $$('.ct-chip', form).forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-pressed', 'false'); });
+            inputs.forEach(fit); done.classList.remove('is-on'); done.innerHTML = '';
+            form.style.display = ''; requestAnimationFrame(function () { form.style.opacity = '1'; });
+          });
+        }, 420);
+      }).catch(function (error) {
+        err.textContent = c ? c.friendlyError(error) : 'Could not submit your brief right now.';
+      }).finally(function () { submitBtn.disabled = false; });
     });
     $$('.qa').forEach(function (qa) {
       var q = $('.qa-q', qa);
@@ -981,7 +1210,18 @@
     });
   };
 
-  INIT.journal = function () {
+  INIT.journal = function (r) {
+    if (r && r.slug) {
+      renderCommentsBox($('#jnCommentsBox', view), 'journal-' + r.slug);
+      var onC = function () {
+        if (curRoute && curRoute.name === 'journal' && curRoute.slug === r.slug) {
+          renderCommentsBox($('#jnCommentsBox', view), 'journal-' + r.slug);
+        }
+      };
+      window.addEventListener('studio-cloud-change', onC);
+      cleanups.push(function () { window.removeEventListener('studio-cloud-change', onC); });
+      return;
+    }
     var btns = $$('.jn-filters [data-jt]', view);
     var rows = $$('#jnList .jn-row', view);
     btns.forEach(function (b) {
@@ -994,6 +1234,265 @@
       });
     });
   };
+
+  INIT.account = function () {
+    var root = $('#acRoot', view), activeTab = 'saved';
+    function render() {
+      var c = cloud();
+      if (!c || !c.getSnapshot().authReady) {
+        root.innerHTML = '<section class="ac-signed-out"><span class="cap paren">Studio Account</span><h1 class="disp h1">Connecting...</h1></section>';
+        return;
+      }
+      var snap = c.getSnapshot();
+      if (!snap.user) {
+        root.innerHTML = '<section class="ac-signed-out"><span class="cap paren">Studio Account</span><h1 class="disp h1">Keep a seat at the table.</h1><p class="st">Sign in or create an account to save case studies, keep private project notes, manage your newsletter preferences, and track submitted briefs.</p><div class="action-row"><button class="auth-submit" style="width:auto" type="button" id="acSignInBtn">Sign in</button><button class="save-btn" type="button" id="acSignUpBtn">Create account</button></div></section>';
+        $('#acSignInBtn', root).addEventListener('click', function () { openAuth('signin'); });
+        $('#acSignUpBtn', root).addEventListener('click', function () { openAuth('signup'); });
+        return;
+      }
+      var u = snap.user;
+      var statusLabels = { received: 'Received', in_review: 'In review', scheduled: 'Scheduled', archived: 'Archived' };
+      root.innerHTML = '<section class="ac-head wrap g12">' +
+        '<div style="grid-column:1 / span 8"><span class="cap paren">Studio Account' + (snap.isAdmin ? ' \u00b7 Admin' : '') + '</span><h1 class="disp mega">' + esc(u.displayName) + '</h1></div>' +
+        '<div class="ac-head-side"><span class="cap-r">' + esc(u.email) + '</span><button class="save-btn" type="button" id="acSignOut">Sign out</button></div></section>' +
+        (!u.emailVerified ? '<div class="ac-verify"><span class="cap-r">Your email is not yet verified. Check your inbox to unlock full verification.</span><button class="cap ul" type="button" id="acResend">Resend link</button></div>' : '') +
+        '<div class="ac-tabs"><div class="ac-tab-row" role="tablist">' +
+        '<button class="ix-btn' + (activeTab === 'saved' ? ' is-on' : '') + '" type="button" data-ac-tab="saved">Saved<sup>' + pad(snap.savedItems.length) + '</sup></button>' +
+        '<button class="ix-btn' + (activeTab === 'briefs' ? ' is-on' : '') + '" type="button" data-ac-tab="briefs">Briefs</button>' +
+        '<button class="ix-btn' + (activeTab === 'notes' ? ' is-on' : '') + '" type="button" data-ac-tab="notes">Notes</button>' +
+        '<button class="ix-btn' + (activeTab === 'profile' ? ' is-on' : '') + '" type="button" data-ac-tab="profile">Profile</button>' +
+        (snap.isAdmin ? '<button class="ix-btn' + (activeTab === 'admin' ? ' is-on' : '') + '" type="button" data-ac-tab="admin">Studio Desk</button>' : '') +
+        '</div><a class="cap ul" href="#contact">Start a brief \u2192</a></div>' +
+        '<section class="ac-body" id="acBody"></section>';
+      $('#acSignOut', root).addEventListener('click', function () { c.signOutUser().then(function () { showToast('Signed out.'); }); });
+      var resend = $('#acResend', root);
+      if (resend) resend.addEventListener('click', function () { c.resendVerification().then(function () { showToast('Verification email sent.'); }).catch(function (e) { showToast(c.friendlyError(e)); }); });
+      $$('[data-ac-tab]', root).forEach(function (b) {
+        b.addEventListener('click', function () { activeTab = b.getAttribute('data-ac-tab'); render(); });
+      });
+      var body = $('#acBody', root);
+      if (activeTab === 'saved') {
+        if (!snap.savedItems.length) {
+          body.innerHTML = '<p class="ext-empty">Nothing saved yet. Open any case study or journal essay and click Save.</p><a class="ab ab-pill" style="margin-top:16px" href="#work"><span class="ab-t">Browse work</span></a>';
+          return;
+        }
+        body.innerHTML = '<div class="ac-saved-grid">' + snap.savedItems.map(function (it) {
+          var href = it.kind === 'journal' ? '#journal/' + it.slug.replace(/^journal-/, '') : '#case/' + it.slug;
+          return '<div class="ac-card"><a href="' + esc(href) + '">' + plate(it.media || 'fennimore-hotel-hero', { cls: 'in' }) + '</a>' +
+            '<div class="ac-card-meta"><span class="cap">' + esc(it.kind === 'journal' ? 'Journal' : 'Case study') + '</span><button class="cap ul" type="button" data-rm-saved="' + esc(it.slug) + '">Remove</button></div>' +
+            '<a class="disp h3" href="' + esc(href) + '">' + esc(it.title) + '</a><span class="cap-r" style="color:var(--ink-2)">' + esc(it.subtitle) + '</span></div>';
+        }).join('') + '</div>';
+        P.hydrate(body);
+        $$('[data-rm-saved]', body).forEach(function (b) {
+          b.addEventListener('click', function () {
+            var sl = b.getAttribute('data-rm-saved');
+            var found = snap.savedItems.filter(function (x) { return x.slug === sl; })[0];
+            if (!found) return;
+            c.toggleSavedItem(found).then(function () { showToast('Removed from saved.'); render(); });
+          });
+        });
+      } else if (activeTab === 'briefs') {
+        body.innerHTML = '<p class="ext-empty">Loading your briefs...</p>';
+        c.getMyInquiries().then(function (items) {
+          if (!items.length) { body.innerHTML = '<p class="ext-empty">You have not submitted any project briefs yet.</p><a class="ab ab-pill" style="margin-top:16px" href="#contact"><span class="ab-t">Write a brief</span></a>'; return; }
+          body.innerHTML = items.map(function (it) {
+            return '<div class="ac-row"><span class="cap-r num">' + esc(it.dateLabel || '') + '</span>' +
+              '<div class="ac-row-b"><span class="disp h3">' + esc(it.company || it.name) + '</span><p>' + esc(it.brief || 'No extra note provided.') + '</p><span class="ext-meta">' + esc((it.services || []).join(' \u00b7 ')) + ' \u00b7 ' + esc(it.budget) + '</span></div>' +
+              '<span class="cap-r">' + esc(it.assignedCity) + '</span>' +
+              '<span class="ac-status ac-status-' + esc(it.status) + '">' + esc(statusLabels[it.status] || it.status) + '</span>' +
+              '<button class="cap ul" type="button" data-del-inq="' + esc(it.id) + '">Withdraw</button></div>';
+          }).join('');
+          $$('[data-del-inq]', body).forEach(function (b) {
+            b.addEventListener('click', function () {
+              c.deleteInquiry(b.getAttribute('data-del-inq')).then(function () { showToast('Brief withdrawn.'); render(); }).catch(function (e) { showToast(c.friendlyError(e)); });
+            });
+          });
+        }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load briefs right now.</p>'; });
+      } else if (activeTab === 'notes') {
+        body.innerHTML = '<p class="ext-empty">Loading your private notes...</p>';
+        c.getNotes().then(function (items) {
+          if (!items.length) { body.innerHTML = '<p class="ext-empty">No private notes yet. Open any case study to jot down thoughts.</p>'; return; }
+          body.innerHTML = items.map(function (it) {
+            return '<div class="ac-note-row"><div class="ac-row-b"><a class="cap ul" href="#case/' + esc(it.projectSlug) + '">' + esc(it.projectTitle) + '</a><span class="ext-meta">' + esc(it.dateLabel || '') + '</span></div>' +
+              '<p style="margin:0;line-height:1.55">' + esc(it.text) + '</p>' +
+              '<button class="cap ul" type="button" data-del-note="' + esc(it.id) + '">Delete</button></div>';
+          }).join('');
+          $$('[data-del-note]', body).forEach(function (b) {
+            b.addEventListener('click', function () {
+              c.deleteNote(b.getAttribute('data-del-note')).then(function () { showToast('Note deleted.'); render(); });
+            });
+          });
+        }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load notes right now.</p>'; });
+      } else if (activeTab === 'profile') {
+        var prof = snap.profile || { displayName: u.displayName, company: '', role: '', preferredCity: 'New York' };
+        body.innerHTML = '<div class="ac-prof-grid">' +
+          '<form class="ac-prof-form" id="acProfForm"><span class="cap paren">Account details</span>' +
+          '<label class="field"><span class="cap">Display name</span><input name="displayName" value="' + esc(prof.displayName || '') + '" required></label>' +
+          '<label class="field"><span class="cap">Company</span><input name="company" value="' + esc(prof.company || '') + '" placeholder="Your studio or company"></label>' +
+          '<label class="field"><span class="cap">Role</span><input name="role" value="' + esc(prof.role || '') + '" placeholder="Founder, Brand Director..."></label>' +
+          '<label class="field"><span class="cap">Preferred studio</span><select name="preferredCity"><option value="New York"' + (prof.preferredCity === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (prof.preferredCity === 'Lisbon' ? ' selected' : '') + '>Lisbon</option></select></label>' +
+          '<button class="auth-submit" style="width:max-content" type="submit">Save profile</button></form>' +
+          '<div class="ac-prof-side"><span class="cap paren">Newsletter dispatch</span><div id="acNewsBox"><p class="ext-empty">Checking subscription...</p></div></div></div>';
+        $('#acProfForm', body).addEventListener('submit', function (e) {
+          e.preventDefault();
+          var f = e.target, btn = $('button[type="submit"]', f); btn.disabled = true;
+          c.updateUserProfile({
+            displayName: f.elements.displayName.value,
+            company: f.elements.company.value,
+            role: f.elements.role.value,
+            preferredCity: f.elements.preferredCity.value
+          }).then(function () { showToast('Profile updated.'); }).catch(function (err) { showToast(c.friendlyError(err)); }).finally(function () { btn.disabled = false; });
+        });
+        c.getMyNewsletterSub().then(function (sub) {
+          var box = $('#acNewsBox', body); if (!box) return;
+          if (!sub) {
+            box.innerHTML = '<p class="ext-empty">You are not subscribed to quarterly dispatches.</p><button class="save-btn" type="button" id="acSubBtn">Subscribe (' + esc(prof.preferredCity || 'Both') + ')</button>';
+            $('#acSubBtn', box).addEventListener('click', function () {
+              c.subscribeNewsletter(u.email, prof.preferredCity || 'Both').then(function () { showToast('Subscribed.'); render(); });
+            });
+          } else {
+            box.innerHTML = '<p style="margin:0 0 12px">Subscribed for <strong>' + esc(sub.city) + '</strong> dispatches at ' + esc(sub.email) + '.</p>' +
+              '<div class="action-row"><select class="ac-select" id="acNewsCity"><option value="Both"' + (sub.city === 'Both' ? ' selected' : '') + '>Both</option><option value="New York"' + (sub.city === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (sub.city === 'Lisbon' ? ' selected' : '') + '>Lisbon</option></select>' +
+              '<button class="save-btn" type="button" id="acUnsubBtn">Unsubscribe</button></div>';
+            $('#acNewsCity', box).addEventListener('change', function (e) {
+              c.updateMyNewsletterCity(sub.email, e.target.value).then(function () { showToast('Dispatch preference updated.'); });
+            });
+            $('#acUnsubBtn', box).addEventListener('click', function () {
+              c.unsubscribeNewsletter().then(function () { showToast('Unsubscribed.'); render(); });
+            });
+          }
+        });
+      } else if (activeTab === 'admin' && snap.isAdmin) {
+        body.innerHTML = '<p class="ext-empty">Loading Studio Desk...</p>';
+        c.getAllInquiriesAdmin().then(function (items) {
+          var inRev = items.filter(function (x) { return x.status === 'in_review'; }).length;
+          var sched = items.filter(function (x) { return x.status === 'scheduled'; }).length;
+          body.innerHTML = '<div class="ac-stats">' +
+            '<div class="ac-stat"><span class="disp h2 num">' + pad(items.length) + '</span><span class="cap-r">Total briefs</span></div>' +
+            '<div class="ac-stat"><span class="disp h2 num">' + pad(inRev) + '</span><span class="cap-r">In review</span></div>' +
+            '<div class="ac-stat"><span class="disp h2 num">' + pad(sched) + '</span><span class="cap-r">Scheduled</span></div></div>' +
+            (items.length ? items.map(function (it) {
+              return '<div class="ac-row" data-adm-id="' + esc(it.id) + '"><span class="cap-r num">' + esc(it.dateLabel || '') + '</span>' +
+                '<div class="ac-row-b"><span class="disp h3">' + esc(it.name) + (it.company ? ' \u2014 ' + esc(it.company) : '') + '</span><p>' + esc(it.brief || 'No note') + '</p><span class="ext-meta">' + esc(it.email) + ' \u00b7 ' + esc((it.services || []).join(', ')) + ' \u00b7 ' + esc(it.budget) + '</span></div>' +
+                '<select class="ac-select" data-adm-city><option value="New York"' + (it.assignedCity === 'New York' ? ' selected' : '') + '>New York</option><option value="Lisbon"' + (it.assignedCity === 'Lisbon' ? ' selected' : '') + '>Lisbon</option><option value="Both studios"' + (it.assignedCity === 'Both studios' ? ' selected' : '') + '>Both studios</option></select>' +
+                '<select class="ac-select" data-adm-status><option value="received"' + (it.status === 'received' ? ' selected' : '') + '>Received</option><option value="in_review"' + (it.status === 'in_review' ? ' selected' : '') + '>In review</option><option value="scheduled"' + (it.status === 'scheduled' ? ' selected' : '') + '>Scheduled</option><option value="archived"' + (it.status === 'archived' ? ' selected' : '') + '>Archived</option></select>' +
+                '<button class="cap ul" type="button" data-adm-del>Delete</button></div>';
+            }).join('') : '<p class="ext-empty">No incoming client briefs yet.</p>');
+          $$('[data-adm-id]', body).forEach(function (row) {
+            var id = row.getAttribute('data-adm-id');
+            var citySel = $('[data-adm-city]', row), statusSel = $('[data-adm-status]', row);
+            function save() { c.updateInquiryStatusAdmin(id, statusSel.value, citySel.value).then(function () { showToast('Brief updated.'); }); }
+            citySel.addEventListener('change', save);
+            statusSel.addEventListener('change', save);
+            $('[data-adm-del]', row).addEventListener('click', function () {
+              c.deleteInquiry(id).then(function () { showToast('Brief deleted.'); render(); });
+            });
+          });
+        }).catch(function () { body.innerHTML = '<p class="ext-empty">Could not load incoming briefs.</p>'; });
+      }
+    }
+    render();
+    var onCloud = function () { if (curRoute && curRoute.name === 'account') render(); };
+    window.addEventListener('studio-cloud-change', onCloud);
+    cleanups.push(function () { window.removeEventListener('studio-cloud-change', onCloud); });
+  };
+
+  /* ---------- Auth Drawer ---------- */
+  var authBack = $('#authBack'), authForm = $('#authForm'), authMsg = $('#authMsg'), authMode = 'signin';
+  function setAuthMode(mode) {
+    authMode = mode;
+    $$('[data-auth-mode]', authBack).forEach(function (b) {
+      var on = b.getAttribute('data-auth-mode') === mode;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('#authNameWrap').style.display = mode === 'signup' ? '' : 'none';
+    $('#authPassWrap').style.display = mode === 'reset' ? 'none' : '';
+    $('#authTitle').textContent = mode === 'signup' ? 'Create an account.' : (mode === 'reset' ? 'Reset password.' : 'Welcome back.');
+    $('#authSubmitBtn').textContent = mode === 'signup' ? 'Create account' : (mode === 'reset' ? 'Send reset link' : 'Sign in');
+    authMsg.textContent = ''; authMsg.className = 'auth-msg';
+  }
+  function openAuth(mode, sub) {
+    setAuthMode(mode || 'signin');
+    if (sub) $('#authSub').textContent = sub;
+    authBack.classList.add('is-open'); authBack.setAttribute('aria-hidden', 'false');
+  }
+  function closeAuth() {
+    authBack.classList.remove('is-open'); authBack.setAttribute('aria-hidden', 'true');
+  }
+  $('#authHeaderBtn').addEventListener('click', function () {
+    var c = cloud();
+    if (c && c.getSnapshot().user) { location.hash = '#account'; }
+    else { openAuth('signin'); }
+  });
+  $('#authClose').addEventListener('click', closeAuth);
+  authBack.addEventListener('click', function (e) { if (e.target === authBack) closeAuth(); });
+  $$('[data-auth-mode]', authBack).forEach(function (b) { b.addEventListener('click', function () { setAuthMode(b.getAttribute('data-auth-mode')); }); });
+  $('#googleSignInBtn').addEventListener('click', function () {
+    var c = cloud(); if (!c) return;
+    authMsg.textContent = ''; authMsg.className = 'auth-msg';
+    c.signInWithGoogle().then(function () {
+      closeAuth(); showToast('Signed in with Google.');
+    }).catch(function (err) {
+      authMsg.textContent = c.friendlyError(err);
+    });
+  });
+  authForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = cloud(); if (!c) return;
+    var email = authForm.elements.email.value.trim();
+    var pass = authForm.elements.password.value;
+    var name = authForm.elements.displayName.value.trim();
+    var btn = $('#authSubmitBtn'); btn.disabled = true; authMsg.textContent = ''; authMsg.className = 'auth-msg';
+    var p;
+    if (authMode === 'signup') p = c.signUpWithEmail(email, pass, name).then(function (res) { closeAuth(); showToast(res.verificationSent ? 'Account created. Check your email to verify.' : 'Account created.'); });
+    else if (authMode === 'reset') p = c.sendResetPassword(email).then(function () { authMsg.className = 'auth-msg is-ok'; authMsg.textContent = 'Reset link sent to ' + email + '.'; });
+    else p = c.signInWithEmail(email, pass).then(function () { closeAuth(); showToast('Signed in.'); });
+    p.catch(function (err) { authMsg.textContent = c.friendlyError(err); }).finally(function () { btn.disabled = false; });
+  });
+
+  /* ---------- Search Palette ---------- */
+  var searchBack = $('#searchBack'), searchInput = $('#searchInput'), searchRes = $('#searchRes');
+  var SEARCH_INDEX = [].concat(
+    S.PROJECTS.map(function (p) { return { kind: 'Case', title: p.client + ' \u2014 ' + p.title, meta: p.year, href: '#case/' + p.slug, q: (p.client + ' ' + p.title + ' ' + p.city + ' ' + p.disciplines.join(' ')).toLowerCase() }; }),
+    S.JOURNAL.map(function (j) { return { kind: 'Journal', title: j.title, meta: j.topic, href: '#journal/' + j.slug, q: (j.title + ' ' + j.topic + ' ' + j.author + ' ' + j.city).toLowerCase() }; }),
+    S.PEOPLE.map(function (p) { return { kind: 'Studio', title: p.name, meta: p.city, href: '#about', q: (p.name + ' ' + p.role + ' ' + p.city).toLowerCase() }; })
+  );
+  function renderSearch(q) {
+    var needle = String(q || '').trim().toLowerCase();
+    var hits = needle ? SEARCH_INDEX.filter(function (x) { return x.q.indexOf(needle) > -1; }) : SEARCH_INDEX.slice(0, 8);
+    searchRes.innerHTML = hits.length ? hits.slice(0, 12).map(function (h) {
+      return '<a class="search-item" href="' + esc(h.href) + '"><span class="cap-r" style="color:var(--ink-2)">' + esc(h.kind) + '</span><span class="search-item-t">' + esc(h.title) + '</span><span class="cap-r" style="color:var(--ink-3)">' + esc(h.meta) + '</span></a>';
+    }).join('') : '<p class="ext-empty" style="padding:18px 22px">No matches found.</p>';
+  }
+  function openSearch() {
+    searchBack.classList.add('is-open'); searchBack.setAttribute('aria-hidden', 'false');
+    searchInput.value = ''; renderSearch('');
+    setTimeout(function () { searchInput.focus(); }, 60);
+  }
+  function closeSearch() { searchBack.classList.remove('is-open'); searchBack.setAttribute('aria-hidden', 'true'); }
+  searchInput.addEventListener('input', function () { renderSearch(searchInput.value); });
+  $('#searchClose').addEventListener('click', closeSearch);
+  searchBack.addEventListener('click', function (e) { if (e.target === searchBack) closeSearch(); });
+  searchRes.addEventListener('click', function (e) { if (e.target.closest('a')) closeSearch(); });
+
+  /* ---------- Fullscreen Lightbox ---------- */
+  var lbBack = $('#lbBack'), lbImg = $('#lbImg'), lbCap = $('#lbCap'), lbItemsState = [], lbIdx = 0;
+  function showLb(i) {
+    if (!lbItemsState.length) return;
+    lbIdx = (i + lbItemsState.length) % lbItemsState.length;
+    lbImg.src = lbItemsState[lbIdx].src;
+    lbImg.alt = lbItemsState[lbIdx].alt || '';
+    lbCap.textContent = (lbIdx + 1) + ' / ' + lbItemsState.length + (lbItemsState[lbIdx].alt ? ' \u2014 ' + lbItemsState[lbIdx].alt : '');
+  }
+  function openLightbox(items, idx) {
+    lbItemsState = items; showLb(idx || 0);
+    lbBack.classList.add('is-open'); lbBack.setAttribute('aria-hidden', 'false');
+  }
+  function closeLightbox() { lbBack.classList.remove('is-open'); lbBack.setAttribute('aria-hidden', 'true'); }
+  $('#lbClose').addEventListener('click', closeLightbox);
+  $('#lbPrev').addEventListener('click', function () { showLb(lbIdx - 1); });
+  $('#lbNext').addEventListener('click', function () { showLb(lbIdx + 1); });
+  lbBack.addEventListener('click', function (e) { if (e.target === lbBack) closeLightbox(); });
 
   /* ---------- menu ---------- */
   function closeMenu() {
@@ -1012,7 +1511,17 @@
     forceHooks = true;
   });
   menu.addEventListener('click', function (e) { if (e.target.closest('a')) setTimeout(closeMenu, 30); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); setHover(null); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeMenu(); closeAuth(); closeSearch(); closeLightbox(); setHover(null); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
+    if (lbBack.classList.contains('is-open')) {
+      if (e.key === 'ArrowLeft') showLb(lbIdx - 1);
+      if (e.key === 'ArrowRight') showLb(lbIdx + 1);
+    }
+  });
+
+  window.addEventListener('studio-cloud-ready', syncHeaderAuth);
+  window.addEventListener('studio-cloud-change', syncHeaderAuth);
 
   /* ---------- boot ---------- */
   window.addEventListener('hashchange', go);

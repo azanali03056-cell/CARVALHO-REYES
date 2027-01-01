@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CARVALHO &amp; REYES — Independent Brand Studio</title>
-<meta name="description" content="Carvalho & Reyes is a fictional independent studio for brand strategy, editorial campaigns and digital craft, working from New York and Lisbon.">
+<meta name="description" content="Carvalho & Reyes is an independent studio for brand strategy, editorial campaigns and digital craft, working from New York and Lisbon.">
+<meta property="og:title" content="CARVALHO &amp; REYES — Independent Brand Studio">
+<meta property="og:description" content="Carvalho & Reyes is an independent studio for brand strategy, editorial campaigns and digital craft, working from New York and Lisbon.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&display=swap" rel="stylesheet">
@@ -22,7 +24,7 @@
     <a href="#contact" data-nav="contact">Contact</a>
   </nav>
   <a class="wordmark" href="#home" aria-label="Carvalho &amp; Reyes, home"><span>CARVALHO</span><i>&amp;</i><span>REYES</span></a>
-  <a class="hdr-cta ab" href="#contact" data-nav="contact-cta"><span class="ab-t">Start a brief</span><span class="ab-i" aria-hidden="true"><svg viewBox="0 0 16 10"><path d="M0 5h14M10 1l4 4-4 4"/></svg><svg viewBox="0 0 16 10"><path d="M0 5h14M10 1l4 4-4 4"/></svg></span></a>
+  <button class="hdr-cta ab" id="authHeaderBtn" type="button" data-nav="account"><span class="ab-t" id="authHeaderLabel">Sign in</span><span class="ab-i" aria-hidden="true"><svg viewBox="0 0 16 10"><path d="M0 5h14M10 1l4 4-4 4"/></svg><svg viewBox="0 0 16 10"><path d="M0 5h14M10 1l4 4-4 4"/></svg></span></button>
 </header>
 
 <div class="menu" id="menu" aria-hidden="true">
@@ -32,6 +34,7 @@
     <a href="#about" data-nav="about"><span class="menu-n">03</span><span class="menu-l">Studio</span></a>
     <a href="#journal" data-nav="journal"><span class="menu-n">04</span><span class="menu-l">Journal</span></a>
     <a href="#contact" data-nav="contact"><span class="menu-n">05</span><span class="menu-l">Contact</span></a>
+    <a href="#account" data-nav="account"><span class="menu-n">06</span><span class="menu-l" id="menuAuthLabel">Sign in</span></a>
   </nav>
   <div class="menu-foot"><span>NY <b class="clk" data-tz="America/New_York">--:--</b></span><span>LIS <b class="clk" data-tz="Europe/Lisbon">--:--</b></span></div>
 </div>
@@ -47,12 +50,82 @@
 <div class="float" id="float" aria-hidden="true"><img alt="" crossorigin="anonymous"></div>
 <div class="cur" id="cur" aria-hidden="true"><span class="cur-b"><span class="cur-t">Open</span></span></div>
 
+<!-- Auth Drawer (Sign in / Sign up / Reset password) -->
+<div class="drawer-back" id="authBack" aria-hidden="true">
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="drawer-top">
+      <span class="cap">Studio Account</span>
+      <button class="cap ul" type="button" id="authClose">Close</button>
+    </div>
+    <h2 class="disp h2" id="authTitle">Welcome back.</h2>
+    <p class="drawer-sub" id="authSub">Sign in to save case studies, keep private project notes, and track submitted briefs.</p>
+
+    <div class="auth-tabs" role="tablist">
+      <button class="ix-btn is-on" type="button" role="tab" aria-selected="true" data-auth-mode="signin">Sign in</button>
+      <button class="ix-btn" type="button" role="tab" aria-selected="false" data-auth-mode="signup">Create account</button>
+      <button class="ix-btn" type="button" role="tab" aria-selected="false" data-auth-mode="reset">Reset</button>
+    </div>
+
+    <button class="auth-google" type="button" id="googleSignInBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5h-4v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6h-4C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/></svg>
+      <span>Continue with Google</span>
+    </button>
+
+    <div class="auth-div"><span class="cap-r">or with email</span></div>
+
+    <form class="auth-form" id="authForm" novalidate>
+      <label class="field" id="authNameWrap" style="display:none">
+        <span class="cap">Full name</span>
+        <input type="text" name="displayName" autocomplete="name" placeholder="Inês Carvalho">
+      </label>
+      <label class="field">
+        <span class="cap">Email</span>
+        <input type="email" name="email" autocomplete="email" placeholder="you@company.com" required>
+      </label>
+      <label class="field" id="authPassWrap">
+        <span class="cap">Password</span>
+        <input type="password" name="password" autocomplete="current-password" placeholder="At least 6 characters" required>
+      </label>
+      <p class="auth-msg" id="authMsg" role="alert"></p>
+      <button class="auth-submit ab-pill" type="submit" id="authSubmitBtn">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<!-- Command Search Palette (Cmd+K / /) -->
+<div class="modal-back" id="searchBack" aria-hidden="true">
+  <div class="search-box" role="dialog" aria-modal="true" aria-label="Search studio archive">
+    <div class="search-top">
+      <input type="search" id="searchInput" placeholder="Search projects, journal essays, people..." autocomplete="off">
+      <button class="cap ul" type="button" id="searchClose">Esc</button>
+    </div>
+    <div class="search-res" id="searchRes"></div>
+  </div>
+</div>
+
+<!-- Fullscreen Plate Lightbox -->
+<div class="lb-back" id="lbBack" aria-hidden="true">
+  <div class="lb" role="dialog" aria-modal="true" aria-label="Image preview">
+    <button class="lb-close cap" type="button" id="lbClose">Close</button>
+    <button class="lb-nav lb-prev cap" type="button" id="lbPrev" aria-label="Previous plate">Prev</button>
+    <figure class="lb-fig">
+      <img id="lbImg" alt="">
+      <figcaption class="cap-r" id="lbCap"></figcaption>
+    </figure>
+    <button class="lb-nav lb-next cap" type="button" id="lbNext" aria-label="Next plate">Next</button>
+  </div>
+</div>
+
+<!-- Subtle Toast Notification -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <div class="curtain is-cover" id="curtain" aria-hidden="true"><div class="curtain-l" id="curtainL"></div></div>
 
 <script>const ASSET_BASE = 'https://www.gstatic.com/aistudio/starter-apps/assets/brand-studio-template/';</script>
 <script src="data.js"></script>
 <script src="plates.js"></script>
 <script src="media_override.js"></script>
+<script type="module" src="./src/studio-cloud.ts"></script>
 <script src="app.js"></script>
 </body>
 </html>

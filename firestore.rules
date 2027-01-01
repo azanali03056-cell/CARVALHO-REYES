@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'azanali03056@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'company', 'role', 'preferredCity', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'company', 'role', 'preferredCity', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidEmail(data.email)
+        && data.company is string && data.company.size() <= 120
+        && data.role is string && data.role.size() <= 100
+        && data.preferredCity is string && data.preferredCity in ['New York', 'Lisbon']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedItem(data, userId, slug) {
+      return data.keys().hasAll(['ownerId', 'slug', 'kind', 'title', 'subtitle', 'media', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'kind', 'title', 'subtitle', 'media', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.slug is string && data.slug == slug && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.kind is string && data.kind in ['case', 'journal']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 120
+        && data.media is string && data.media.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCaseNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'projectSlug', 'projectTitle', 'text', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'projectSlug', 'projectTitle', 'text', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.projectSlug is string && data.projectSlug.size() >= 1 && data.projectSlug.size() <= 80 && data.projectSlug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 140
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'role', 'company', 'email', 'services', 'budget', 'start', 'brief', 'status', 'assignedCity', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role is string && data.role.size() <= 120
+        && data.company is string && data.company.size() <= 120
+        && isValidEmail(data.email)
+        && data.services is list && data.services.size() >= 1 && data.services.size() <= 8 && data.services[0] is string && data.services[0].size() <= 60
+        && data.budget is string && data.budget.size() <= 60
+        && data.start is string && data.start.size() <= 60
+        && data.brief is string && data.brief.size() <= 2500
+        && data.status is string && data.status in ['received', 'in_review', 'scheduled', 'archived']
+        && data.assignedCity is string && data.assignedCity in ['New York', 'Lisbon', 'Both studios']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data, slug) {
+      return data.keys().hasAll(['authorId', 'authorName', 'slug', 'text', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'slug', 'text', 'createdAt'])
+        && data.authorId is string && data.authorId == request.auth.uid && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.slug is string && data.slug == slug && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNewsletterSub(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'city', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'city', 'createdAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidEmail(data.email)
+        && data.city is string && data.city in ['New York', 'Lisbon', 'Both']
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Admin Role Markers ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // ---------- Private User Profiles & Subcollections ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'company', 'role', 'preferredCity', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Saved bookmarks (case studies & journal essays)
+      match /saved/{slug} {
+        allow get: if isValidId(userId) && isValidId(slug) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId)
+          && isValidId(slug)
+          && isOwner(userId)
+          && isValidSavedItem(incoming(), userId, slug)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(slug) && (isOwner(userId) || isAdmin());
+      }
+
+      // Private project notes
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidCaseNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(noteId)
+          && isOwner(userId)
+          && isValidCaseNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectSlug == existing().projectSlug
+          && incoming().projectTitle == existing().projectTitle
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(noteId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // ---------- Project Inquiries (Contact Form) ----------
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId)
+        && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'received'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isSignedIn() && incoming().ownerId == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerId == 'guest')
+        );
+
+      allow update: if isValidId(inquiryId)
+        && isSignedIn()
+        && isValidInquiry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedCity', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid
+            && existing().status != 'archived'
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['brief', 'budget', 'start', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(inquiryId)
+        && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Public Case Study & Journal Comments ----------
+    match /discussions/{slug}/comments/{commentId} {
+      allow get: if isValidId(slug) && isValidId(commentId);
+      allow list: if true;
+
+      allow create: if isValidId(slug)
+        && isValidId(commentId)
+        && isSignedIn()
+        && isValidComment(incoming(), slug)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(slug)
+        && isValidId(commentId)
+        && isSignedIn()
+        && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // ---------- Newsletter Subscriptions ----------
+    match /newsletter/{subId} {
+      allow get: if isValidId(subId)
+        && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(subId)
+        && isValidNewsletterSub(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (isSignedIn() && subId == request.auth.uid && incoming().ownerId == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerId == 'guest')
+        );
+
+      allow update: if isValidId(subId)
+        && isSignedIn()
+        && isValidNewsletterSub(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && existing().ownerId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['city', 'email']);
+
+      allow delete: if isValidId(subId)
+        && isSignedIn()
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

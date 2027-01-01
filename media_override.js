@@ -2,49 +2,49 @@
 (function () {
   var BASE = (typeof ASSET_BASE !== 'undefined' ? ASSET_BASE : 'https://www.gstatic.com/aistudio/starter-apps/assets/brand-studio-template/');
   var EXACT = {
-    /* 1. The Fennimore (Deep — 6 unique plates: Home Hero Strip, Home/Work Card, Case Banner, Case Pair L/R, Case Wide) */
-    "fennimore-hotel-hero": BASE + "fennimore-hotel-hero.jpg",
+    /* 1. The Fennimore (Deep — 6 unique plates) */
+    "fennimore-hotel-hero": "./src/assets/images/fennimore_product_key_1798771602831.jpg",
     "fennimore-hotel-banner": BASE + "fennimore-hotel-banner.jpg",
-    "fennimore-hotel-a": BASE + "fennimore-hotel-a.jpg",
+    "fennimore-hotel-a": "./src/assets/images/fennimore_product_key_1798771602831.jpg",
     "fennimore-hotel-cs1": BASE + "fennimore-hotel-cs1.jpg",
     "fennimore-hotel-b": BASE + "fennimore-hotel-b.jpg",
     "fennimore-hotel-c": BASE + "fennimore-hotel-c.jpg",
 
     /* 2. Orla (Deep — 6 unique plates) */
-    "orla-swim-hero": BASE + "orla-swim-hero.jpg",
+    "orla-swim-hero": "./src/assets/images/orla_product_linen_1798771602925.jpg",
     "orla-swim-banner": BASE + "orla-swim-banner.jpg",
-    "orla-swim-a": BASE + "orla-swim-a.jpg",
+    "orla-swim-a": "./src/assets/images/orla_product_linen_1798771602925.jpg",
     "orla-swim-cs1": BASE + "orla-swim-cs1.jpg",
     "orla-swim-b": BASE + "orla-swim-b.jpg",
     "orla-swim-c": BASE + "orla-swim-c.jpg",
 
     /* 3. Halden (Deep — 6 unique plates) */
-    "halden-ceramics-hero": BASE + "halden-ceramics-hero.jpg",
+    "halden-ceramics-hero": "./src/assets/images/halden_product_ceramics_1798771603170.jpg",
     "halden-ceramics-banner": BASE + "halden-ceramics-banner.jpg",
-    "halden-ceramics-a": BASE + "halden-ceramics-a.jpg",
+    "halden-ceramics-a": "./src/assets/images/halden_product_ceramics_1798771603170.jpg",
     "halden-ceramics-cs1": BASE + "halden-ceramics-cs1.jpg",
     "halden-ceramics-b": BASE + "halden-ceramics-b.jpg",
     "halden-ceramics-c": BASE + "halden-ceramics-c.jpg",
 
     /* 4. Atlas Rye (Deep — 6 unique plates) */
-    "atlas-rye-hero": BASE + "atlas-rye-hero.jpg",
+    "atlas-rye-hero": "./src/assets/images/atlas_product_rye_1798771603249.jpg",
     "atlas-rye-banner": BASE + "atlas-rye-banner.jpg",
-    "atlas-rye-a": BASE + "atlas-rye-a.jpg",
+    "atlas-rye-a": "./src/assets/images/atlas_product_rye_1798771603249.jpg",
     "atlas-rye-cs1": BASE + "atlas-rye-cs1.jpg",
     "atlas-rye-b": BASE + "atlas-rye-b.jpg",
     "atlas-rye-c": BASE + "atlas-rye-c.jpg",
 
     /* 5. Mira (Summary — 5 unique plates) */
-    "mira-optics-hero": BASE + "mira-optics-hero.jpg",
+    "mira-optics-hero": "./src/assets/images/mira_product_eyewear_1798771603348.jpg",
     "mira-optics-banner": BASE + "mira-optics-banner.jpg",
-    "mira-optics-a": BASE + "mira-optics-a.jpg",
+    "mira-optics-a": "./src/assets/images/mira_product_eyewear_1798771603348.jpg",
     "mira-optics-cs1": BASE + "mira-optics-cs1.jpg",
     "mira-optics-b": BASE + "mira-optics-b.jpg",
 
     /* 6. Côté Pão (Summary — 5 unique plates) */
-    "cote-pao-hero": BASE + "cote-pao-hero.jpg",
+    "cote-pao-hero": "./src/assets/images/cote_product_bakery_1798771603392.jpg",
     "cote-pao-banner": BASE + "cote-pao-banner.jpg",
-    "cote-pao-a": BASE + "cote-pao-a.jpg",
+    "cote-pao-a": "./src/assets/images/cote_product_bakery_1798771603392.jpg",
     "cote-pao-cs1": BASE + "cote-pao-cs1.jpg",
     "cote-pao-b": BASE + "cote-pao-b.jpg",
 
